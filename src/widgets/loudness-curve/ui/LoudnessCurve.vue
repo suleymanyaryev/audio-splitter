@@ -277,7 +277,8 @@ watch(
       @pointercancel="onPointerEnd"
       @lostpointercapture="onPointerEnd"
     />
-    <ContrastLane />
+    <!-- Only while contrast is on: off, the lane would show a curve no split comes from. -->
+    <ContrastLane v-if="split.contrastOn" />
     <div class="mt-1 flex justify-between text-xs text-muted">
       <span v-for="(time, index) in axisTimes" :key="index">{{ time }}</span>
     </div>

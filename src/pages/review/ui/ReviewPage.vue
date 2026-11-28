@@ -26,6 +26,7 @@ import UiIconButton from '@/shared/ui/UiIconButton.vue'
 import UiPanel from '@/shared/ui/UiPanel.vue'
 import UiSegmentedControl from '@/shared/ui/UiSegmentedControl.vue'
 import LoudnessCurve from '@/widgets/loudness-curve/ui/LoudnessCurve.vue'
+import { formatDuplicateResult } from '@/widgets/loudness-curve/lib/format-readout.ts'
 import LoudnessSettings from '@/widgets/loudness-curve/ui/LoudnessSettings.vue'
 import SourceWaveform from '@/widgets/source-waveform/ui/SourceWaveform.vue'
 import { rangeTitle } from '@/widgets/split-zoom/lib/range-title.ts'
@@ -204,6 +205,16 @@ function removeTrack() {
   if (split.selectedTrack !== null) split.removeTrack(split.selectedTrack)
 }
 
+/*
+The duplicate search reports in the track list's title row, where its matches land: "Finding
+duplicates…" while it runs, what it found after, and nothing before the first search.
+*/
+const duplicateLine = computed(() => {
+  if (split.duplicateSearchStatus === 'running') return 'Finding duplicates…'
+  const result = split.duplicateResult
+  return result === null ? null : formatDuplicateResult(result.duplicates, result.partialMatches)
+})
+
 const canAddSplit = computed(() =>
   split.view === 'range' ? split.canAddSplitAtMark : split.canAddSplit,
 )
@@ -271,9 +282,7 @@ const viewOptions = computed(() => [
     </UiPanel>
 
     <UiPanel title="Loudness" class="col-span-12">
-      <template #actions>
-        <LoudnessSettings />
-      </template>
+      <LoudnessSettings class="mb-3" />
       <LoudnessCurve />
     </UiPanel>
 
@@ -400,6 +409,16 @@ const viewOptions = computed(() => [
         <span class="text-sm whitespace-nowrap"
           >{{ split.exportTrackCount }} of {{ split.tracks.length }} included</span
         >
+        <p
+          v-if="split.duplicateSearchStatus === 'failed'"
+          role="alert"
+          class="min-w-0 text-xs font-semibold break-words text-split"
+        >
+          Couldn't find duplicates: {{ split.duplicateSearchFailure }}
+        </p>
+        <p v-else-if="duplicateLine !== null" role="status" class="text-sm whitespace-nowrap">
+          {{ duplicateLine }}
+        </p>
         <TrackNamePrefixField />
       </template>
       <TrackList />

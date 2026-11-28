@@ -39,7 +39,7 @@ An arrow means "may import from". Two slices of one layer never import each othe
 
 ## The stores
 
-The app's state lives in Pinia setup stores, in memory. The volume, the mute flag, the play speed and the default settings are also saved in `localStorage`.
+The app's state lives in Pinia setup stores, in memory. The volume, the mute flag, the play speed, the default settings and whether the loudness settings are unfolded are also saved in `localStorage`.
 
 | Store              | Slice                      | Holds                                                    |
 | ------------------ | -------------------------- | -------------------------------------------------------- |

@@ -21,6 +21,7 @@ Versions follow [Semantic Versioning](https://semver.org/) applied to the produc
 ### Changed
 
 - The track list shows one compact row per track: a checkbox includes it in the export, a dot on its start time flags a doubtful split, clicking the start time selects that split, and "Delete split N" joins the track onto the one before. Remove track moved to the zoom panel's Track view.
+- The Loudness panel's controls fit on one row: a summary of the settings that unfolds them above the curve (and stays unfolded across visits), Find splits, and a ⋯ menu with Find duplicates and Clear all splits…. The duplicate search reports in the track list's title row, and the contrast curve shows only while contrast is on.
 
 ## [2.2.1] - 2026-11-27
 

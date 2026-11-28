@@ -10,6 +10,7 @@ import {
 import type { FoundMatch } from '@/entities/split/lib/find-matches.ts'
 import { useSplitStore } from '@/entities/split/model/split.ts'
 import { SPECTRUM_BAND_COUNT } from '@/shared/lib/audio/spectrogram-builder.ts'
+import { SETTINGS_UNFOLDED_STORAGE_KEY } from '../../api/saved-settings-unfolded.ts'
 import LoudnessSettings from '../LoudnessSettings.vue'
 
 /*
@@ -58,7 +59,7 @@ function mountEdited() {
   split.findSplits()
   split.renameTrack(null, 'Opener')
   split.renameTrack(split.splits[0]!.id, 'Closer')
-  const wrapper = mount(LoudnessSettings, { attachTo: document.body })
+  const wrapper = mountUnfolded({ attachTo: document.body })
   return { split, wrapper }
 }
 
@@ -74,10 +75,39 @@ function dialogButton(text: string) {
   return button
 }
 
-function clearButton(wrapper: ReturnType<typeof mount>) {
-  const button = wrapper.findAll('button').find((candidate) => candidate.text() === 'Clear splits')
-  if (!button) throw new Error('no Clear splits button')
-  return button
+// The settings as the last visit left them: unfolded, so the sliders are on show.
+function mountUnfolded(options?: Parameters<typeof mount>[1]) {
+  localStorage.setItem(SETTINGS_UNFOLDED_STORAGE_KEY, 'true')
+  return mount(LoudnessSettings, options)
+}
+
+function summaryButton(wrapper: ReturnType<typeof mount>) {
+  return wrapper.get('button[aria-expanded]:not([aria-haspopup])')
+}
+
+const menuItems = () => [...document.querySelectorAll('[role="menuitem"]')]
+
+function menuItem(name: string) {
+  const found = menuItems().find((item) => item.textContent?.trim() === name)
+  if (!found) throw new Error(`no ${name} item`)
+  return found
+}
+
+// Opens the ⋯ menu, as Enter on its button does.
+async function openMenu(wrapper: ReturnType<typeof mount>) {
+  await wrapper.get('button[aria-label="More actions"]').trigger('keydown', { key: 'Enter' })
+  await flushPromises()
+}
+
+async function chooseFromMenu(wrapper: ReturnType<typeof mount>, name: string) {
+  await openMenu(wrapper)
+  menuItem(name).dispatchEvent(new MouseEvent('click', { bubbles: true }))
+  await flushPromises()
+}
+
+// An icon button has no text: its accessible name is its label. The other buttons are named by their words.
+function nameOf(button: { attributes: (name: string) => string | undefined; text: () => string }) {
+  return button.attributes('aria-label') ?? button.text()
 }
 
 function buttonNamed(wrapper: ReturnType<typeof mount>, text: string) {
@@ -100,17 +130,6 @@ function curveWithThreeLongTracks() {
   curve.fill(-70, 700, 740)
   curve.fill(-70, 1440, 1480)
   return curve
-}
-
-function findDuplicatesButton(wrapper: ReturnType<typeof mount>) {
-  const button = wrapper
-    .findAll('button')
-    .find(
-      (candidate) =>
-        candidate.text().includes('duplicates') && !candidate.text().includes('Find splits'),
-    )
-  if (!button) throw new Error('no Find duplicates button')
-  return button
 }
 
 function findSplitsButton(wrapper: ReturnType<typeof mount>) {
@@ -151,14 +170,112 @@ const option = (wrapper: ReturnType<typeof mount>, name: 'Off' | 'On') => {
 
 describe('LoudnessSettings', () => {
   beforeEach(() => {
-    // The default settings are kept in localStorage, which a spec must not inherit from another.
+    // The default settings and the unfolded state are kept in localStorage, which a spec must not
+    // inherit from another.
     localStorage.clear()
     setActivePinia(createPinia())
     useSplitStore().open(curveWithOneGap(), { windowSeconds: 0.05, durationSeconds: 20 })
   })
 
+  afterEach(() => {
+    vi.restoreAllMocks()
+    document.body.replaceChildren()
+  })
+
+  describe('the summary', () => {
+    it('names the settings as the sliders read them, with a real minus sign', () => {
+      const wrapper = mount(LoudnessSettings)
+
+      // The median is -10 dB, so the threshold starts the default offset under it.
+      expect(summaryButton(wrapper).text()).toBe(
+        `−${(10 + DEFAULT_OFFSET_DB).toFixed(1)} dB · ${DEFAULT_MINIMUM_GAP_SECONDS.toFixed(1)} s gap · ${DEFAULT_DEPTH_DB.toFixed(1)} dB deep · contrast off`,
+      )
+    })
+
+    it('follows the settings live, and gives the contrast threshold while contrast is on', async () => {
+      const wrapper = mountUnfolded({ attachTo: document.body })
+      await flushPromises()
+
+      await wrapper.get('[aria-label="Depth"]').trigger('keydown', { key: 'ArrowRight' })
+      await option(wrapper, 'On').trigger('click')
+
+      expect(summaryButton(wrapper).text()).toBe(
+        '−28.0 dB · 2.0 s gap · 15.1 dB deep · contrast 5.4 dB',
+      )
+      wrapper.unmount()
+    })
+
+    it('is a folded disclosure to start: no slider is on show', () => {
+      const wrapper = mount(LoudnessSettings)
+
+      const summary = summaryButton(wrapper)
+      expect(summary.attributes('aria-expanded')).toBe('false')
+      expect(wrapper.find('[aria-label="Silence threshold"]').exists()).toBe(false)
+      expect(wrapper.find(`#${summary.attributes('aria-controls')}`).exists()).toBe(false)
+    })
+
+    it('unfolds the settings it controls, in order, and folds them again', async () => {
+      const wrapper = mount(LoudnessSettings, { attachTo: document.body })
+
+      await summaryButton(wrapper).trigger('click')
+
+      const summary = summaryButton(wrapper)
+      expect(summary.attributes('aria-expanded')).toBe('true')
+      const area = wrapper.get(`#${summary.attributes('aria-controls')}`)
+      const named = area.findAll('[aria-label]').map((element) => element.attributes('aria-label'))
+      expect(named).toEqual([
+        'Silence threshold',
+        'Minimum gap length',
+        'Depth',
+        'Contrast',
+        'Contrast threshold',
+      ])
+      expect(area.findAll('button:not([role="radio"])').map((button) => button.text())).toEqual([
+        'Restore built-in',
+        'Save as default',
+      ])
+
+      await summaryButton(wrapper).trigger('click')
+
+      expect(summaryButton(wrapper).attributes('aria-expanded')).toBe('false')
+      expect(wrapper.find('[aria-label="Silence threshold"]').exists()).toBe(false)
+      wrapper.unmount()
+    })
+
+    it('remembers being unfolded for the next visit, and being folded again', async () => {
+      const first = mount(LoudnessSettings)
+      await summaryButton(first).trigger('click')
+      first.unmount()
+
+      const second = mount(LoudnessSettings)
+      expect(summaryButton(second).attributes('aria-expanded')).toBe('true')
+      expect(second.find('[aria-label="Silence threshold"]').exists()).toBe(true)
+
+      await summaryButton(second).trigger('click')
+      second.unmount()
+
+      expect(summaryButton(mount(LoudnessSettings)).attributes('aria-expanded')).toBe('false')
+    })
+
+    it('stays folded when the browser blocks storage, and still unfolds for this visit', async () => {
+      vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+        throw new Error('blocked')
+      })
+      vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+        throw new Error('blocked')
+      })
+      const wrapper = mount(LoudnessSettings)
+      expect(summaryButton(wrapper).attributes('aria-expanded')).toBe('false')
+
+      await summaryButton(wrapper).trigger('click')
+
+      expect(summaryButton(wrapper).attributes('aria-expanded')).toBe('true')
+      expect(wrapper.find('[aria-label="Silence threshold"]').exists()).toBe(true)
+    })
+  })
+
   it('reads out the settings of the split store, with a real minus sign', () => {
-    const wrapper = mount(LoudnessSettings)
+    const wrapper = mountUnfolded()
 
     // The median is -10 dB, so the threshold starts the default offset under it.
     expect(wrapper.text()).toContain('Silence threshold')
@@ -168,7 +285,7 @@ describe('LoudnessSettings', () => {
   })
 
   it('moves the threshold in tenths of a dB through the store', async () => {
-    const wrapper = mount(LoudnessSettings, { attachTo: document.body })
+    const wrapper = mountUnfolded({ attachTo: document.body })
     await flushPromises()
 
     const thumb = wrapper.get('[aria-label="Silence threshold"]')
@@ -181,7 +298,7 @@ describe('LoudnessSettings', () => {
   })
 
   it('moves the minimum gap length above the gap, which drops the gap and no split', async () => {
-    const wrapper = mount(LoudnessSettings, { attachTo: document.body })
+    const wrapper = mountUnfolded({ attachTo: document.body })
     await flushPromises()
     const split = useSplitStore()
     split.findSplits()
@@ -198,7 +315,7 @@ describe('LoudnessSettings', () => {
   })
 
   it('reads out the depth, and moves it in tenths of a dB through the store', async () => {
-    const wrapper = mount(LoudnessSettings, { attachTo: document.body })
+    const wrapper = mountUnfolded({ attachTo: document.body })
     await flushPromises()
     expect(wrapper.text()).toContain('Depth')
     expect(wrapper.text()).toContain(`${DEFAULT_DEPTH_DB.toFixed(1)} dB`)
@@ -210,6 +327,18 @@ describe('LoudnessSettings', () => {
     wrapper.unmount()
   })
 
+  describe('the Loudness row', () => {
+    it('holds the summary, Find splits and the ⋯ menu button, in that order', () => {
+      const wrapper = mount(LoudnessSettings)
+
+      expect(wrapper.findAll('button').map((button) => nameOf(button))).toEqual([
+        summaryButton(wrapper).text(),
+        'Find splits (1)',
+        'More actions',
+      ])
+    })
+  })
+
   describe('Find splits', () => {
     it('follows the depth live, and moves no split', async () => {
       const split = useSplitStore()
@@ -217,7 +346,7 @@ describe('LoudnessSettings', () => {
       const curve = new Float32Array(880).fill(-10)
       curve.fill(-26, 400, 480)
       split.open(curve, { windowSeconds: 0.05, durationSeconds: 44 })
-      const wrapper = mount(LoudnessSettings, { attachTo: document.body })
+      const wrapper = mountUnfolded({ attachTo: document.body })
       await flushPromises()
       expect(findSplitsButton(wrapper).text()).toBe('Find splits (1)')
 
@@ -238,8 +367,8 @@ describe('LoudnessSettings', () => {
       expect(findSplitsButton(wrapper).attributes('disabled')).toBeUndefined()
     })
 
-    it('adds the splits, and is disabled at 0 once they are there', async () => {
-      const wrapper = mount(LoudnessSettings)
+    it('adds the splits, then stays in place, disabled at 0, and says why', async () => {
+      const wrapper = mount(LoudnessSettings, { attachTo: document.body })
 
       await findSplitsButton(wrapper).trigger('click')
 
@@ -247,10 +376,17 @@ describe('LoudnessSettings', () => {
       expect(split.splits.map((point) => point.seconds)).toEqual([expect.closeTo(11, 9)])
       expect(findSplitsButton(wrapper).text()).toBe('Find splits (0)')
       expect(findSplitsButton(wrapper).attributes('disabled')).toBeDefined()
+      // A disabled button takes no focus event from the test tools, so the event goes direct.
+      findSplitsButton(wrapper).element.dispatchEvent(new FocusEvent('focus'))
+      await flushPromises()
+      expect(document.querySelector('[role="tooltip"]')?.textContent).toBe(
+        'No new splits at these settings',
+      )
+      wrapper.unmount()
     })
 
     it('follows the sliders live', async () => {
-      const wrapper = mount(LoudnessSettings, { attachTo: document.body })
+      const wrapper = mountUnfolded({ attachTo: document.body })
       await flushPromises()
 
       // One step above the 2 s gap: no gap is left to find.
@@ -259,6 +395,20 @@ describe('LoudnessSettings', () => {
         .trigger('keydown', { key: 'ArrowRight' })
 
       expect(findSplitsButton(wrapper).text()).toBe('Find splits (0)')
+      wrapper.unmount()
+    })
+  })
+
+  describe('the ⋯ menu', () => {
+    it('holds Find duplicates and Clear all splits…', async () => {
+      const wrapper = mount(LoudnessSettings, { attachTo: document.body })
+
+      await openMenu(wrapper)
+
+      expect(menuItems().map((item) => item.textContent?.trim())).toEqual([
+        'Find duplicates',
+        'Clear all splits…',
+      ])
       wrapper.unmount()
     })
   })
@@ -273,106 +423,52 @@ describe('LoudnessSettings', () => {
       split.findSplits()
     })
 
-    it('sits beside "Find splits" and says nothing before the first press', () => {
-      const wrapper = mount(LoudnessSettings)
-
-      expect(
-        wrapper
-          .findAll('button:not([role="radio"])')
-          .map((button) => button.text())
-          .slice(0, 2),
-      ).toEqual(['Find splits (0)', 'Find duplicates'])
-      expect(findDuplicatesButton(wrapper).attributes('disabled')).toBeUndefined()
-      expect(wrapper.find('[role="status"]').exists()).toBe(false)
-    })
-
-    it('is disabled while fewer than two tracks are 30 s or longer', () => {
+    it('is disabled while fewer than two tracks are 30 s or longer', async () => {
       useSplitStore().open(curveWithOneGap(), { windowSeconds: 0.05, durationSeconds: 20 })
+      const wrapper = mount(LoudnessSettings, { attachTo: document.body })
 
-      const wrapper = mount(LoudnessSettings)
+      await openMenu(wrapper)
 
-      expect(findDuplicatesButton(wrapper).attributes('disabled')).toBeDefined()
+      expect(menuItem('Find duplicates').getAttribute('aria-disabled')).toBe('true')
+      wrapper.unmount()
     })
 
-    it('counts what the search found, and changes no split', async () => {
-      search.answer = [match(2, 0, 'full')]
-      const wrapper = mount(LoudnessSettings)
-      const split = useSplitStore()
-
-      await findDuplicatesButton(wrapper).trigger('click')
-      await flushPromises()
-
-      expect(wrapper.get('[role="status"]').text()).toBe('1 duplicate')
-      expect(split.splits).toHaveLength(2)
-      expect(split.editCount).toBe(0)
-    })
-
-    it('counts the partial matches after the duplicates', async () => {
-      search.answer = [match(1, 0, 'full'), match(2, 0, 'holds'), match(2, 1, 'part-of')]
-      const wrapper = mount(LoudnessSettings)
-
-      await findDuplicatesButton(wrapper).trigger('click')
-      await flushPromises()
-
-      expect(wrapper.get('[role="status"]').text()).toBe('1 duplicate, 2 partial matches')
-    })
-
-    it('says so when the search found none', async () => {
-      const wrapper = mount(LoudnessSettings)
-
-      await findDuplicatesButton(wrapper).trigger('click')
-      await flushPromises()
-
-      expect(wrapper.get('[role="status"]').text()).toBe('No duplicates found')
-    })
-
-    it('says why the search failed, and can be pressed again', async () => {
-      search.failure = 'Out of memory'
-      const wrapper = mount(LoudnessSettings)
-
-      await findDuplicatesButton(wrapper).trigger('click')
-      await flushPromises()
-
-      expect(wrapper.get('[role="alert"]').text()).toBe("Couldn't find duplicates: Out of memory")
-      expect(wrapper.find('[role="status"]').exists()).toBe(false)
-      expect(findDuplicatesButton(wrapper).attributes('disabled')).toBeUndefined()
-
-      search.failure = null
-      await findDuplicatesButton(wrapper).trigger('click')
-      await flushPromises()
-
-      expect(wrapper.find('[role="alert"]').exists()).toBe(false)
-      expect(wrapper.get('[role="status"]').text()).toBe('No duplicates found')
-    })
-
-    it('is busy and disabled while the search runs, and ready again after', async () => {
+    it('starts the search and closes the menu', async () => {
       search.isHolding = true
-      const wrapper = mount(LoudnessSettings)
+      const wrapper = mount(LoudnessSettings, { attachTo: document.body })
 
-      await findDuplicatesButton(wrapper).trigger('click')
+      await chooseFromMenu(wrapper, 'Find duplicates')
 
-      expect(findDuplicatesButton(wrapper).text()).toBe('Finding duplicates…')
-      expect(findDuplicatesButton(wrapper).attributes('aria-busy')).toBe('true')
-      expect(findDuplicatesButton(wrapper).attributes('disabled')).toBeDefined()
-
+      expect(useSplitStore().duplicateSearchStatus).toBe('running')
+      expect(document.querySelector('[role="menu"]')).toBeNull()
       search.release()
       await flushPromises()
+      wrapper.unmount()
+    })
 
-      expect(findDuplicatesButton(wrapper).text()).toBe('Find duplicates')
-      expect(findDuplicatesButton(wrapper).attributes('aria-busy')).toBe('false')
-      expect(findDuplicatesButton(wrapper).attributes('disabled')).toBeUndefined()
+    it('records what the search found, and changes no split', async () => {
+      search.answer = [match(2, 0, 'full')]
+      const wrapper = mount(LoudnessSettings, { attachTo: document.body })
+      const split = useSplitStore()
+
+      await chooseFromMenu(wrapper, 'Find duplicates')
+      await flushPromises()
+
+      expect(split.duplicateResult).toEqual({ duplicates: 1, partialMatches: 0 })
+      expect(split.splits).toHaveLength(2)
+      expect(split.editCount).toBe(0)
+      wrapper.unmount()
     })
   })
 
-  describe('Clear splits', () => {
-    afterEach(() => {
-      document.body.replaceChildren()
-    })
+  describe('Clear all splits…', () => {
+    it('is disabled while there is no split', async () => {
+      const wrapper = mount(LoudnessSettings, { attachTo: document.body })
 
-    it('is disabled while there is no split', () => {
-      const wrapper = mount(LoudnessSettings)
+      await openMenu(wrapper)
 
-      expect(clearButton(wrapper).attributes('disabled')).toBeDefined()
+      expect(menuItem('Clear all splits…').getAttribute('aria-disabled')).toBe('true')
+      wrapper.unmount()
     })
 
     it('runs at once, with no question, when there is nothing of the user’s to lose', async () => {
@@ -380,8 +476,7 @@ describe('LoudnessSettings', () => {
       split.findSplits()
       const wrapper = mount(LoudnessSettings, { attachTo: document.body })
 
-      await clearButton(wrapper).trigger('click')
-      await flushPromises()
+      await chooseFromMenu(wrapper, 'Clear all splits…')
 
       expect(dialog()).toBeNull()
       expect(split.splits).toEqual([])
@@ -391,8 +486,7 @@ describe('LoudnessSettings', () => {
     it('asks first after an edit, counting it, and clears on "Clear splits"', async () => {
       const { split, wrapper } = mountEdited()
 
-      await clearButton(wrapper).trigger('click')
-      await flushPromises()
+      await chooseFromMenu(wrapper, 'Clear all splits…')
 
       expect(dialog()?.textContent).toContain('Clear splits?')
       expect(dialog()?.textContent).toContain(
@@ -416,23 +510,20 @@ describe('LoudnessSettings', () => {
       split.addPendingSplit(7, false)
       const wrapper = mount(LoudnessSettings, { attachTo: document.body })
 
-      await clearButton(wrapper).trigger('click')
-      await flushPromises()
+      await chooseFromMenu(wrapper, 'Clear all splits…')
       expect(dialog()?.textContent).toContain('discards your 2 pending splits.')
       dialogButton('Keep splits').dispatchEvent(new MouseEvent('click', { bubbles: true }))
       await flushPromises()
 
       split.renameTrack(null, 'Opener')
-      await clearButton(wrapper).trigger('click')
-      await flushPromises()
+      await chooseFromMenu(wrapper, 'Clear all splits…')
       expect(dialog()?.textContent).toContain('discards your 1 edit and 2 pending splits.')
       wrapper.unmount()
     })
 
     it('puts focus on "Keep splits", which closes the question and keeps everything', async () => {
       const { split, wrapper } = mountEdited()
-      await clearButton(wrapper).trigger('click')
-      await flushPromises()
+      await chooseFromMenu(wrapper, 'Clear all splits…')
       expect(document.activeElement).toBe(dialogButton('Keep splits'))
 
       dialogButton('Keep splits').dispatchEvent(new MouseEvent('click', { bubbles: true }))
@@ -444,21 +535,16 @@ describe('LoudnessSettings', () => {
       wrapper.unmount()
     })
   })
-
   describe('the default settings', () => {
-    afterEach(() => {
-      document.body.replaceChildren()
-    })
-
     it('disables both actions while the sliders match built-in default settings', () => {
-      const wrapper = mount(LoudnessSettings)
+      const wrapper = mountUnfolded()
 
       expect(buttonNamed(wrapper, 'Save as default').attributes('disabled')).toBeDefined()
       expect(buttonNamed(wrapper, 'Restore built-in').attributes('disabled')).toBeDefined()
     })
 
     it('enables "Save as default" once a slider moves, and says what it would save', async () => {
-      const wrapper = mount(LoudnessSettings, { attachTo: document.body })
+      const wrapper = mountUnfolded({ attachTo: document.body })
       await flushPromises()
 
       await wrapper.get('[aria-label="Silence threshold"]').trigger('keydown', { key: 'ArrowLeft' })
@@ -473,7 +559,7 @@ describe('LoudnessSettings', () => {
     })
 
     it('saves contrast with the others: switching it on enables the button and is in its tooltip', async () => {
-      const wrapper = mount(LoudnessSettings, { attachTo: document.body })
+      const wrapper = mountUnfolded({ attachTo: document.body })
       await flushPromises()
       expect(buttonNamed(wrapper, 'Save as default').attributes('disabled')).toBeDefined()
 
@@ -491,7 +577,7 @@ describe('LoudnessSettings', () => {
     })
 
     it('saves, which disables the button and enables "Restore built-in"', async () => {
-      const wrapper = mount(LoudnessSettings, { attachTo: document.body })
+      const wrapper = mountUnfolded({ attachTo: document.body })
       await flushPromises()
       await wrapper
         .get('[aria-label="Minimum gap length"]')
@@ -508,7 +594,7 @@ describe('LoudnessSettings', () => {
     })
 
     it('restores the built-in ones, and moves this file’s sliders there', async () => {
-      const wrapper = mount(LoudnessSettings, { attachTo: document.body })
+      const wrapper = mountUnfolded({ attachTo: document.body })
       await flushPromises()
       const split = useSplitStore()
       await wrapper
@@ -526,10 +612,6 @@ describe('LoudnessSettings', () => {
   })
 
   describe('with work to protect', () => {
-    afterEach(() => {
-      document.body.replaceChildren()
-    })
-
     it('moves a setting with no question, keeping the edits, the splits and the pending splits', async () => {
       const { split, wrapper } = mountEdited()
       split.addPendingSplit(4, false)
@@ -565,7 +647,7 @@ describe('LoudnessSettings', () => {
 
   describe('contrast', () => {
     it('has an Off | On control, off to start, beside the depth', () => {
-      const wrapper = mount(LoudnessSettings)
+      const wrapper = mountUnfolded()
 
       expect(option(wrapper, 'Off').attributes('aria-checked')).toBe('true')
       expect(option(wrapper, 'On').attributes('aria-checked')).toBe('false')
@@ -577,7 +659,7 @@ describe('LoudnessSettings', () => {
 
     it('switches contrast on through the store, which changes no split', async () => {
       openWithOneChange()
-      const wrapper = mount(LoudnessSettings, { attachTo: document.body })
+      const wrapper = mountUnfolded({ attachTo: document.body })
       await flushPromises()
 
       await option(wrapper, 'On').trigger('click')
@@ -591,7 +673,7 @@ describe('LoudnessSettings', () => {
 
     it('puts the contrast splits in the Find splits count only while it is on', async () => {
       openWithOneChange()
-      const wrapper = mount(LoudnessSettings, { attachTo: document.body })
+      const wrapper = mountUnfolded({ attachTo: document.body })
       await flushPromises()
       expect(findSplitsButton(wrapper).text()).toBe('Find splits (0)')
 
@@ -603,9 +685,22 @@ describe('LoudnessSettings', () => {
       wrapper.unmount()
     })
 
-    it('reads out the contrast threshold, and moves it in tenths of a dB through the store', async () => {
-      const wrapper = mount(LoudnessSettings, { attachTo: document.body })
+    it('disables the contrast threshold while contrast is off', async () => {
+      const wrapper = mountUnfolded({ attachTo: document.body })
       await flushPromises()
+      const thumb = () => wrapper.get('[aria-label="Contrast threshold"]')
+      expect(thumb().attributes('data-disabled')).toBeDefined()
+
+      await option(wrapper, 'On').trigger('click')
+
+      expect(thumb().attributes('data-disabled')).toBeUndefined()
+      wrapper.unmount()
+    })
+
+    it('reads out the contrast threshold, and moves it in tenths of a dB through the store', async () => {
+      const wrapper = mountUnfolded({ attachTo: document.body })
+      await flushPromises()
+      await option(wrapper, 'On').trigger('click')
       expect(wrapper.text()).toContain('Contrast threshold')
       expect(wrapper.text()).toContain('5.4 dB')
 
@@ -620,7 +715,7 @@ describe('LoudnessSettings', () => {
 
     it('follows the threshold live: above the peak, a press would add nothing', async () => {
       openWithOneChange()
-      const wrapper = mount(LoudnessSettings, { attachTo: document.body })
+      const wrapper = mountUnfolded({ attachTo: document.body })
       await flushPromises()
       await option(wrapper, 'On').trigger('click')
       expect(findSplitsButton(wrapper).text()).toBe('Find splits (1)')

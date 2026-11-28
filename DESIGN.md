@@ -343,7 +343,7 @@ Every kit component lives in `src/shared/ui/` as `Ui<Name>.vue`: a Reka UI 2 pri
 
 **Motion.** `tint-transition` (colour, background and border, 120 ms ease-out, none under `prefers-reduced-motion`) on controls, table rows and the strip's blocks and split items. The focus ring appears at once. Nothing else animates.
 
-**Icons.** `lucide-vue-next`, 16 px, stroke 2, round caps and joins, `currentColor`; Play, Pause and Square are filled. The set: Play, Pause, Square (stop), SkipBack (back to the start), Plus (add split), Trash2 (delete split), Merge (remove track), Eye and EyeOff (leave out, bring back), X (dismiss), Volume2 and VolumeX (mute, unmute), Download (export to folder), FileDown (single export), BookmarkPlus, Check and BookmarkMinus (add, apply, delete a pending split), CircleQuestionMark (shortcuts), Monitor, Sun and Moon (the theme). Two actions that could be confused never share an icon. Unicode glyphs are never icons; the middle dot and the minus sign are text.
+**Icons.** `lucide-vue-next`, 16 px, stroke 2, round caps and joins, `currentColor`; Play, Pause and Square are filled. The set: Play, Pause, Square (stop), SkipBack (back to the start), Plus (add split), Trash2 (delete split), Merge (remove track), Eye and EyeOff (leave out, bring back), X (dismiss), Volume2 and VolumeX (mute, unmute), Download (export to folder), FileDown (single export), BookmarkPlus, Check and BookmarkMinus (add, apply, delete a pending split), CircleQuestionMark (shortcuts), Monitor, Sun and Moon (the theme), Ellipsis (a menu), ChevronDown and ChevronUp (unfold, fold), ScanSearch (find duplicates), Eraser (clear all splits). Two actions that could be confused never share an icon. Unicode glyphs are never icons; the middle dot and the minus sign are text.
 
 ### Buttons
 
@@ -365,6 +365,15 @@ A crowded title row uses icon buttons; a button keeps its words where the action
 - `hint` names the key, which the tooltip says after the label ("Add split (Enter)"); the accessible name stays the label.
 - `reason` says why the button is off ("Apply or delete pending splits first"), and while set the tooltip says it instead.
 - A caller's `class` and listeners go to the button, not to the tooltip around it.
+
+### Menu
+
+`UiMenu`: a short list of actions behind an icon button (`label`, `size`, `variant`), on Reka UI's dropdown menu. Flat, per the Flat Sleeve Rule: `surface`, an `edge` border, `panel` corners, 4px padding, no shadow, 4px under the button and aligned to its end.
+
+- An item is 32px tall, Label text with an optional icon 8px before it, `control` corners; highlighted, the 40% land tint.
+- **Danger:** rust text, filled rust with `on-split` text when highlighted. For an action that throws work away.
+- **Separator:** a 1px `hairline` rule between groups.
+- A disabled item is 40% and is skipped by the arrow keys. Choosing an item closes the menu.
 
 ### Checkbox
 
@@ -448,6 +457,11 @@ A crowded title row uses icon buttons; a button keeps its words where the action
 - **Match chip:** Caption with a `hairline` border and `control` corners, 20px tall: the words as a link, then a × button.
 - A link is underlined in `hairline`, darker on hover, never rust.
 
+### Loudness controls
+
+- **Loudness row:** the summary button (`sm`, the settings in words and a chevron), then, at the far end, Find splits (N) and the ⋯ menu (Find duplicates; Clear all splits… as danger).
+- **Unfolded settings:** under the row, past a `hairline` rule 12px down, above the curve: the three sliders, then the contrast Off | On with its threshold, kept together, and Restore built-in and Save as default at the end.
+
 ### Canvas drawing rules
 
 The whole-file waveform, the loudness curve, the contrast lane and the zoom panel's views are hand-drawn canvases in their widgets. Canvas text is Albert Sans Bold at 12 px (`CANVAS_FONT`). Sizes are CSS pixels.
@@ -474,7 +488,7 @@ The whole-file waveform, the loudness curve, the contrast lane and the zoom pane
 - The loudness canvas is 120px; lands and split lines run its full height behind the curve, a 1.5px `wave` line over its area filled in `wave` at 14% alpha.
 - **Silence threshold:** a dashed 1.5px `split` line across the width; its label ("−35 dB") is `split` text on a plate above the line at the left, and its handle an 18 × 10px `split` block on the line at the right edge.
 - **Moving line:** the loudness around minus the depth, a dashed 1.5px `ink` line, one point per pixel column, left out under the −60 dB floor, under the threshold line.
-- **Contrast lane:** its own 80px canvas under the curve, on the same time axis, drawn as the curve is but in `ink`: a 1.5px line over its area at 14% alpha, 0 dB at the bottom to 15 dB at the top, each column holding the highest contrast it covers, with lands and split lines full height. Its label is `muted` text on a plate at the top left. While contrast is on, it adds its threshold, a dashed 1.5px `ink` line with an 18 × 10px `ink` handle at the right edge and no label, and its diamonds; while it is off, neither is drawn.
+- **Contrast lane:** its own 80px canvas under the curve, shown only while contrast is on, on the same time axis, drawn as the curve is but in `ink`: a 1.5px line over its area at 14% alpha, 0 dB at the bottom to 15 dB at the top, each column holding the highest contrast it covers, with lands and split lines full height. Its label is `muted` text on a plate at the top left. It adds its threshold, a dashed 1.5px `ink` line with an 18 × 10px `ink` handle at the right edge and no label, and its diamonds.
 
 **Zoom panel views (Split, Track and Range)**
 

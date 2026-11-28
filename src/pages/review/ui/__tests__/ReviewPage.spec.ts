@@ -3,6 +3,7 @@ import { createPinia, setActivePinia } from 'pinia'
 
 import { DOMWrapper, enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { useSourceFileStore } from '@/entities/source-file/model/source-file.ts'
+import type { FoundMatch } from '@/entities/split/lib/find-matches.ts'
 import { useSplitStore } from '@/entities/split/model/split.ts'
 import { SPECTRUM_BAND_COUNT } from '@/shared/lib/audio/spectrogram-builder.ts'
 import { useShortcutsDialogStore } from '@/widgets/shortcuts-dialog/model/shortcuts-dialog.ts'
@@ -16,6 +17,28 @@ import ReviewPage from '../ReviewPage.vue'
 enableAutoUnmount(afterEach)
 
 /*
+The duplicate search's worker is replaced by an answer the spec chooses: the matches it finds, or
+the reason it fails with. `isHolding` keeps the answer back, so the running state can be looked at.
+*/
+const search = vi.hoisted(() => ({
+  answer: [] as FoundMatch[],
+  failure: null as string | null,
+  isHolding: false,
+  release: () => {},
+}))
+vi.mock('@/entities/split/api/find-matches-client.ts', () => ({
+  findMatchesInWorker: () =>
+    new Promise((resolve, reject) => {
+      const answer = () => {
+        if (search.failure === null) resolve(search.answer)
+        else reject(new Error(search.failure))
+      }
+      if (search.isHolding) search.release = answer
+      else answer()
+    }),
+}))
+
+/*
 100 s at 50 ms per window: loud, a 2 s silence from 20 s, loud, a 2 s silence from 70.5 s, loud.
 The splits are at 21 s and 71.5 s.
 */
@@ -24,6 +47,17 @@ function curveWithTwoGaps() {
   curve.fill(-70, 400, 440)
   curve.fill(-70, 1410, 1450)
   return curve
+}
+
+// A match of the later track with the earlier one, whatever they share.
+function match(later: number, earlier: number, kind: FoundMatch['kind']): FoundMatch {
+  return {
+    later,
+    earlier,
+    kind,
+    laterShared: { from: 0, to: 30 },
+    earlierShared: { from: 0, to: 30 },
+  }
 }
 
 // The page as a file opens it: one track, no splits, the gaps shown.
@@ -370,6 +404,41 @@ async function clickElement(element: Element) {
   await flushPromises()
 }
 
+/*
+107 s with a 2 s silence from 35 s and from 72 s: after Find splits, three tracks of 30 s or
+more, enough for the search.
+*/
+function mountPageWithLongTracks() {
+  const curve = new Float32Array(2140).fill(-10)
+  curve.fill(-70, 700, 740)
+  curve.fill(-70, 1440, 1480)
+  const sourceFile = useSourceFileStore()
+  sourceFile.status = 'ready'
+  sourceFile.durationSeconds = 107
+  sourceFile.loudnessWindowSeconds = 0.05
+  sourceFile.loudness = curve
+  const split = useSplitStore()
+  split.$onAction(({ name, after }) => {
+    if (name === 'open') after(() => split.findSplits())
+  })
+  return mount(ReviewPage, { attachTo: document.body })
+}
+
+const trackListPanel = (wrapper: ReturnType<typeof mount>) =>
+  wrapper.get('section[aria-labelledby]:has(input[aria-label="Track name prefix"])')
+
+// The line follows "N of M included" and comes before the prefix field.
+function expectBetweenCountAndPrefix(wrapper: ReturnType<typeof mount>, selector: string) {
+  const panel = trackListPanel(wrapper)
+  const line = panel.get(selector).element
+  const count = [...panel.findAll('span')].find((span) => span.text().includes('included'))
+  const field = panel.get('input[aria-label="Track name prefix"]').element
+  expect(
+    count!.element.compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy()
+  expect(line.compareDocumentPosition(field) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+}
+
 describe('ReviewPage', () => {
   beforeEach(() => {
     // The volume is kept in localStorage, which a spec must not inherit from another.
@@ -390,24 +459,29 @@ describe('ReviewPage', () => {
       expect(wrapper.text()).toContain('Tracks (1)')
     })
 
-    it('gives the split store the spectrogram, which draws the contrast lane under the loudness curve', () => {
+    it('gives the split store the spectrogram, whose contrast lane shows only while contrast is on', async () => {
       const sourceFile = useSourceFileStore()
       sourceFile.spectrogram = {
         bands: new Uint8Array(2000 * SPECTRUM_BAND_COUNT).fill(100),
         bandCount: SPECTRUM_BAND_COUNT,
         topHz: 22_050,
       }
-
       const wrapper = mountOpenedPage()
+      const lane = () => wrapper.find('canvas[aria-label="Contrast curve of the whole file"]')
 
       expect(useSplitStore().contrastCurve).toHaveLength(200)
-      expect(wrapper.find('canvas[aria-label="Contrast curve of the whole file"]').exists()).toBe(
-        true,
-      )
+      expect(lane().exists()).toBe(false)
+
+      useSplitStore().setContrastOn(true)
+      await wrapper.vm.$nextTick()
+
+      expect(lane().exists()).toBe(true)
     })
 
-    it('has no contrast lane for a file with no spectrogram', () => {
+    it('has no contrast lane for a file with no spectrogram', async () => {
       const wrapper = mountOpenedPage()
+      useSplitStore().setContrastOn(true)
+      await wrapper.vm.$nextTick()
 
       expect(useSplitStore().contrastCurve).toBeNull()
       expect(wrapper.find('canvas[aria-label="Contrast curve of the whole file"]').exists()).toBe(
@@ -568,6 +642,62 @@ describe('ReviewPage', () => {
       expect(split.selectedSplit?.seconds).toBe(71.5)
       expect(viewOption(wrapper, 'Split').attributes('aria-checked')).toBe('true')
       expect(panelTitle(wrapper)).toContain('0:01:11.50')
+    })
+  })
+
+  describe('the duplicate search', () => {
+    beforeEach(() => {
+      search.answer = []
+      search.failure = null
+      search.isHolding = false
+    })
+
+    it('says nothing in the track list’s title row before the first search', () => {
+      const wrapper = mountPageWithLongTracks()
+
+      expect(trackListPanel(wrapper).find('[role="status"]').exists()).toBe(false)
+    })
+
+    it('says "Finding duplicates…" there while it runs, then what it found', async () => {
+      search.isHolding = true
+      search.answer = [match(1, 0, 'full'), match(2, 0, 'holds'), match(2, 1, 'part-of')]
+      const wrapper = mountPageWithLongTracks()
+
+      void useSplitStore().findDuplicates()
+      await wrapper.vm.$nextTick()
+
+      expect(trackListPanel(wrapper).get('[role="status"]').text()).toBe('Finding duplicates…')
+      expectBetweenCountAndPrefix(wrapper, '[role="status"]')
+
+      search.release()
+      await flushPromises()
+
+      expect(trackListPanel(wrapper).get('[role="status"]').text()).toBe(
+        '1 duplicate, 2 partial matches',
+      )
+      expectBetweenCountAndPrefix(wrapper, '[role="status"]')
+    })
+
+    it('says so there when the search found none', async () => {
+      const wrapper = mountPageWithLongTracks()
+
+      await useSplitStore().findDuplicates()
+      await flushPromises()
+
+      expect(trackListPanel(wrapper).get('[role="status"]').text()).toBe('No duplicates found')
+    })
+
+    it('says why the search failed, as an alert in the title row', async () => {
+      search.failure = 'Out of memory'
+      const wrapper = mountPageWithLongTracks()
+
+      await useSplitStore().findDuplicates()
+      await flushPromises()
+
+      const panel = trackListPanel(wrapper)
+      expect(panel.get('[role="alert"]').text()).toBe("Couldn't find duplicates: Out of memory")
+      expect(panel.find('[role="status"]').exists()).toBe(false)
+      expectBetweenCountAndPrefix(wrapper, '[role="alert"]')
     })
   })
 
@@ -2444,6 +2574,8 @@ describe('ReviewPage', () => {
         const wrapper = await mountWithMark()
         const split = useSplitStore()
         const player = usePlayerStore()
+        // The sliders are on show once the loudness settings are unfolded.
+        await wrapper.get('button[aria-expanded="false"][aria-controls]').trigger('click')
 
         await dragSlider(wrapper.get('[role="slider"][aria-label="Silence threshold"]').element)
         // The drag may have found other splits, so the track is the one the drag left selected.
