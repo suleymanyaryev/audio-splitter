@@ -88,7 +88,6 @@ spacing:
   md: '12px'
   lg: '16px'
   xl: '24px'
-  page: '32px'
 components:
   button-primary:
     backgroundColor: '{colors.fill}'
@@ -222,7 +221,7 @@ components:
     backgroundColor: '{colors.track}'
     textColor: '{colors.on-track}'
     rounded: '{rounded.control}'
-    padding: '0 12px'
+    padding: '0 4px'
   split-chip:
     backgroundColor: '{colors.split}'
     textColor: '{colors.on-split}'
@@ -307,9 +306,11 @@ Albert Sans (with ui-sans-serif, system-ui, sans-serif) at four weights (400, 50
 
 ## Layout
 
-Desktop Chrome only. The page is the ground with panels laid on it: 32px (`page`) side margins, 24px (`xl`) above the first panel, below the last and between panels, 16px padding inside a panel. Spacing uses Tailwind's 4 px unit, in the frontmatter's `spacing` steps.
+Desktop Chrome only. Panels lie on the ground with 24px (`xl`) page margins, 16px (`lg`) between them and inside each. Spacing takes the frontmatter's `spacing` steps.
 
-A panel's title row comes first: the title on the left, metadata or controls on the right, baseline-aligned for text and centred when it holds a control. Canvas views run the panel's full content width, with three to five Caption times spread edge to edge underneath.
+The review page: the Whole file panel on top, then the zoom panel (two thirds wide) beside the track list, as tall. The first stacks the whole-file view, the track strip, the loudness controls, the curve and the contrast lane on one time axis, five Caption times under the last.
+
+A panel's title row comes first: the title on the left, metadata or controls on the right, baseline-aligned for text and centred when it holds a control. Canvas views run the panel's full content width.
 
 ## Elevation & Depth
 
@@ -444,13 +445,13 @@ The zoom panel's row 12px under its view. Left: ghost Back to start, Play (the p
 
 ### Track strip and track blocks
 
-- **Strip:** a 56px `land` ground with `control` corners.
+- **Strip:** a 28px `land` ground with `control` corners.
 - **Split item:** 8px wide (`SPLIT_ITEM_PX`), full height, only between two blocks: land with a 2px rust rule at rest, wholly rust when hovered, focused or selected. Focus adds the ink ring, so a focused item never reads as selected.
 - **Block:** `track` with `on-track` text, its width proportional to the track's length, never under 12px; when the minimums do not fit, the blocks are equal.
 - **Selected:** a 2px `on-track` border; the others have a transparent 2px one, so nothing shifts.
 - **Left out:** hollow, a dashed `track` border on the land with `ink` text; selected, the dashed border turns `ink`; an ink focus ring.
 - **Focus:** the `on-track` ring, inside the block.
-- **Text:** the name in Label from 32px wide (4px side padding), the length below in Caption from 72px (10px); narrower, a sliver with no text or padding. Both are always in the `title` and accessible name.
+- **Text:** the name in Label from 32px wide (4px padding), cut with an ellipsis; narrower, no text or padding. The `title` and accessible name give name and length.
 
 ### Split chip and track list
 

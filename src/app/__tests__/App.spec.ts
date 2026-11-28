@@ -114,7 +114,7 @@ describe('App', () => {
     expect(split.gaps).toEqual([{ startSeconds: 15, endSeconds: 30, edge: 'run-out' }])
     expect(split.tracks).toHaveLength(1)
     expect(split.tracks[0]?.lengthSeconds).toBe(30)
-    expect(headings(wrapper)).toContain('Tracks (1)')
+    expect(wrapper.text()).toContain('1 track · 1 included')
     expect(wrapper.findAll('tbody tr')).toHaveLength(1)
 
     await newFileButton(wrapper).trigger('click')

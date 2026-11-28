@@ -6,15 +6,15 @@ import { useSplitStore, type Track } from '@/entities/split/model/split.ts'
 import { releaseFocus } from '@/shared/lib/keyboard/release-focus.ts'
 import { formatDuration } from '@/shared/lib/time/format-duration.ts'
 import { formatHundredths } from '@/shared/lib/time/format-hundredths.ts'
-import { layoutTrackBlocks, SPLIT_ITEM_PX } from '../lib/layout-track-blocks.ts'
+import { layoutTrackBlocks, SPLIT_ITEM_PX, STRIP_HEIGHT_PX } from '../lib/layout-track-blocks.ts'
 
 /*
-The tracks as proportional blocks on a land ground, one per track, with their label and length, and
-a split item between every two blocks. A block's label is the track's number while it has no name of
+The tracks as proportional blocks on a 28 px land ground, one per track, with their label, and a
+split item between every two blocks. A block's label is the track's number while it has no name of
 its own and the name as typed once it has one, so narrow blocks do not all open with the prefix; the
-tooltip and the accessible label give the full name as the track list shows it. Widths come from
-`layoutTrackBlocks`, which needs the strip's pixel width, and which also decides whether a block is
-wide enough for its name and length, and keeps room for the 8 px split items.
+tooltip and the accessible label give the full name as the track list shows it, and the length. Widths
+come from `layoutTrackBlocks`, which needs the strip's pixel width, and which also decides whether a
+block is wide enough for its name, and keeps room for the 8 px split items.
 
 Every block is a button that selects its track, the first included, and the block of the selected
 track is marked with a 2 px `on-track` border (DESIGN.md). A left-out block is
@@ -57,7 +57,6 @@ const blocks = computed(() => {
   )
   return split.tracks.map((track, index) => ({
     track,
-    length: formatDuration(track.lengthSeconds),
     label: track.ownName ?? String(track.number),
     // What a screen reader and the tooltip say: the track's name (its place for a left-out one,
     // which has no number to write), its length, and that the export skips it.
@@ -86,7 +85,12 @@ const blocks = computed(() => {
 </script>
 
 <template>
-  <ol ref="strip" aria-label="Tracks" class="flex h-14 rounded-control bg-land">
+  <ol
+    ref="strip"
+    aria-label="Tracks"
+    class="flex rounded-control bg-land"
+    :style="{ height: `${STRIP_HEIGHT_PX}px` }"
+  >
     <template v-for="block in blocks" :key="block.track.number">
       <li
         v-if="block.splitItem !== null"
@@ -109,7 +113,7 @@ const blocks = computed(() => {
         :aria-current="split.isTrackSelected(block.track) ? 'true' : undefined"
         class="min-w-0 flex-none rounded-control border-2 tint-transition"
         :class="[
-          block.showLength ? 'px-2.5' : block.showName ? 'px-1' : '',
+          block.showName ? 'px-1' : '',
           block.track.isLeftOut
             ? 'border-dashed bg-transparent text-ink'
             : 'bg-track text-on-track',
@@ -123,17 +127,16 @@ const blocks = computed(() => {
         <button
           type="button"
           :aria-label="block.description"
-          class="flex size-full min-w-0 cursor-pointer flex-col justify-center gap-0.5 text-left focus-visible:outline-2 focus-visible:-outline-offset-4"
+          class="flex size-full min-w-0 cursor-pointer items-center text-left focus-visible:outline-2 focus-visible:-outline-offset-4"
           :class="
             block.track.isLeftOut ? 'focus-visible:outline-ink' : 'focus-visible:outline-on-track'
           "
           @mousedown="releaseFocus"
           @click="split.selectTrack(block.track)"
         >
-          <template v-if="block.showName">
-            <span class="truncate text-sm font-semibold">{{ block.label }}</span>
-            <span v-if="block.showLength" class="truncate text-xs">{{ block.length }}</span>
-          </template>
+          <span v-if="block.showName" class="truncate text-sm font-semibold">{{
+            block.label
+          }}</span>
         </button>
       </li>
     </template>

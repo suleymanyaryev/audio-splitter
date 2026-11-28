@@ -193,6 +193,15 @@ function backButton(wrapper: ReturnType<typeof mount>) {
   return wrapper.get('button[aria-label="Back to range start"]')
 }
 
+// The Whole file panel: the section its h2 names.
+function wholeFilePanel(wrapper: ReturnType<typeof mount>) {
+  const panel = wrapper
+    .findAll('section[aria-labelledby]')
+    .find((section) => section.get('h2').text() === 'Whole file')
+  if (!panel) throw new Error('no Whole file panel')
+  return panel
+}
+
 function exportButton(wrapper: ReturnType<typeof mount>) {
   const button = wrapper
     .findAll('button')
@@ -480,7 +489,7 @@ describe('ReviewPage', () => {
       expect(split.selectedTrack?.number).toBe(1)
       expect(split.view).toBe('track')
       expect(split.gaps).toHaveLength(2)
-      expect(wrapper.text()).toContain('Tracks (1)')
+      expect(wholeFilePanel(wrapper).text()).toContain('1 track · 1 included')
     })
 
     it('gives the split store the spectrogram, whose contrast lane shows only while contrast is on', async () => {
@@ -1650,6 +1659,37 @@ describe('ReviewPage', () => {
   })
 
   describe('the export button', () => {
+    it('is in the Whole file panel’s title row, beside how many tracks the export writes', async () => {
+      const wrapper = mountPage()
+      const titleRow = () => wholeFilePanel(wrapper).get('h2').element.parentElement!
+      expect(titleRow().contains(exportButton(wrapper).element)).toBe(true)
+      expect(titleRow().textContent).toContain('3 tracks · 3 included')
+
+      useSplitStore().toggleLeftOut(useSplitStore().splits[1]!.id)
+      await wrapper.vm.$nextTick()
+
+      expect(titleRow().textContent).toContain('3 tracks · 2 included')
+    })
+
+    it('has the whole file’s views in one panel, with one time axis, and no Loudness or Tracks panel', () => {
+      const wrapper = mountPage()
+      const panel = wholeFilePanel(wrapper)
+
+      expect(panel.find('canvas[aria-label="Waveform of the whole file"]').exists()).toBe(true)
+      expect(panel.find('ol[aria-label="Tracks"]').exists()).toBe(true)
+      expect(panel.find('canvas[aria-label="Loudness curve of the whole file"]').exists()).toBe(
+        true,
+      )
+      expect(panel.text()).toContain('Find splits')
+      // The axis's five times, 0:00:00 to 0:01:40, appear once on the page.
+      expect(wrapper.text().match(/0:00:00\s*0:00:25\s*0:00:50\s*0:01:15\s*0:01:40/g)).toHaveLength(
+        1,
+      )
+      const titles = wrapper.findAll('section[aria-labelledby] > div > h2').map((h2) => h2.text())
+      expect(titles).not.toContain('Loudness')
+      expect(titles.some((title) => title.startsWith('Tracks'))).toBe(false)
+    })
+
     it('is enabled once the file is ready', () => {
       const wrapper = mountPage()
 

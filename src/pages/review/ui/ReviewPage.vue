@@ -53,8 +53,10 @@ import TrackStrip from '@/widgets/track-strip/ui/TrackStrip.vue'
 
 /*
 The review screen: each panel at its fixed canvas height, with the controls it holds. Every panel
-is filled; "Export to folder…" starts the export, whose overlay (`ExportDialog`) locks the page while
-it runs. The zoom panel shows the zoom view, the Track view of the selected track or, once the user
+is filled. The Whole file panel stacks the whole-file view, the track strip and the loudness controls
+and curve over one time axis, the curve's. Its title row says how many tracks there are and how many
+the export writes, beside "Export to folder…", which starts the export, whose overlay
+(`ExportDialog`) locks the page while it runs. The zoom panel shows the zoom view, the Track view of the selected track or, once the user
 has dragged out a range, the Range view, as the split store's `view` says, and its
 `Split | Track | Range` control is that view, each segment disabled while it has nothing to show.
 The zoom panel follows DESIGN.md's Title-Row Rule: its title row holds the view control and the
@@ -172,6 +174,11 @@ const hasPendingInTrackView = computed(
   () => split.view === 'track' && split.pendingSplits.length > 0,
 )
 const isExporting = computed(() => exporter.isRunning || singleExport.isRunning)
+// The Whole file panel's count beside Export to folder…: how many tracks there are, and how many it writes.
+const trackCountLine = computed(() => {
+  const count = split.tracks.length
+  return `${count} ${count === 1 ? 'track' : 'tracks'} · ${split.exportTrackCount} included`
+})
 const savedLine = computed(() =>
   singleExport.status === 'saved' && split.view !== 'split'
     ? { file: singleExport.savedFile, folder: singleExport.savedFolderName }
@@ -279,13 +286,23 @@ const viewOptions = computed(() => [
 </script>
 
 <template>
-  <main class="grid grid-cols-12 gap-6 px-8 py-6">
+  <main class="grid grid-cols-12 gap-4 px-6 py-6">
     <UiPanel title="Whole file" class="col-span-12">
+      <template #actions>
+        <span class="text-sm whitespace-nowrap">{{ trackCountLine }}</span>
+        <UiButton
+          variant="primary"
+          size="lg"
+          :disabled="sourceFile.status !== 'ready' || isExporting || split.exportTrackCount === 0"
+          @click="exportTracks"
+        >
+          <Download class="size-4 shrink-0" />
+          Export to folder…
+        </UiButton>
+      </template>
       <SourceWaveform />
-    </UiPanel>
-
-    <UiPanel title="Loudness" class="col-span-12">
-      <LoudnessSettings class="mb-3" />
+      <TrackStrip class="mt-3" />
+      <LoudnessSettings class="mt-4 mb-3" />
       <LoudnessCurve />
     </UiPanel>
 
@@ -436,21 +453,6 @@ const viewOptions = computed(() => [
         <TrackNamePrefixField />
       </template>
       <TrackList />
-    </UiPanel>
-
-    <UiPanel :title="`Tracks (${split.tracks.length})`" class="col-span-12">
-      <template #actions>
-        <UiButton
-          variant="primary"
-          size="lg"
-          :disabled="sourceFile.status !== 'ready' || isExporting || split.exportTrackCount === 0"
-          @click="exportTracks"
-        >
-          <Download class="size-4 shrink-0" />
-          Export to folder…
-        </UiButton>
-      </template>
-      <TrackStrip />
     </UiPanel>
 
     <ExportDialog />

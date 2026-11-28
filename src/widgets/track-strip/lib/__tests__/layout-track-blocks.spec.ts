@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 
-import { layoutTrackBlocks, SPLIT_ITEM_PX } from '../layout-track-blocks.ts'
+import { layoutTrackBlocks, SPLIT_ITEM_PX, STRIP_HEIGHT_PX } from '../layout-track-blocks.ts'
 
 function widthsOf(lengths: number[], stripWidth: number) {
   return layoutTrackBlocks(lengths, stripWidth).map((block) => block.widthPx)
@@ -11,14 +11,16 @@ describe('layoutTrackBlocks', () => {
     expect(layoutTrackBlocks([], 1000)).toEqual([])
   })
 
-  it('makes one block fill the whole strip, with name and length', () => {
-    expect(layoutTrackBlocks([1800], 1000)).toEqual([
-      { widthPx: 1000, showName: true, showLength: true },
-    ])
+  it('makes one block fill the whole strip, with its name', () => {
+    expect(layoutTrackBlocks([1800], 1000)).toEqual([{ widthPx: 1000, showName: true }])
   })
 
   it('makes the split items 8 px wide', () => {
     expect(SPLIT_ITEM_PX).toBe(8)
+  })
+
+  it('makes the strip 28 px tall', () => {
+    expect(STRIP_HEIGHT_PX).toBe(28)
   })
 
   it('splits what the 8 px split items leave in proportion to the lengths', () => {
@@ -56,24 +58,22 @@ describe('layoutTrackBlocks', () => {
     expect(widths[1]).toBeCloseTo(486, 9)
   })
 
-  it('hides the name under 32 px and the length under 72 px', () => {
+  it('hides the name under 32 px', () => {
     // Three split items take 24 px of 364, leaving 340 px for 100 : 50 : 15 : 10 s.
     const blocks = layoutTrackBlocks([100, 50, 15, 10], 364)
 
     expect(blocks.map((block) => Math.round(block.widthPx))).toEqual([194, 97, 29, 19])
     expect(blocks.map((block) => block.showName)).toEqual([true, true, false, false])
-    expect(blocks.map((block) => block.showLength)).toEqual([true, true, false, false])
   })
 
-  it('shows the name but not the length from 32 to 72 px', () => {
-    const blocks = layoutTrackBlocks([100, 50, 20], 16 + 340)
+  it('shows the name from 32 px', () => {
+    const blocks = layoutTrackBlocks([100, 50, 16], 16 + 332)
 
-    expect(blocks.map((block) => Math.round(block.widthPx))).toEqual([200, 100, 40])
+    expect(blocks.map((block) => Math.round(block.widthPx))).toEqual([200, 100, 32])
     expect(blocks.map((block) => block.showName)).toEqual([true, true, true])
-    expect(blocks.map((block) => block.showLength)).toEqual([true, true, false])
   })
 
-  it('shows neither on a strip with dozens of tracks on a laptop-width screen', () => {
+  it('shows no name on a strip with dozens of tracks on a laptop-width screen', () => {
     // 66 equal tracks on 1150 px: 65 split items take 520 px, leaving about 9.5 px per block, which
     // is under the minimum: no room for it, so the blocks are equal.
     const blocks = layoutTrackBlocks(
@@ -82,7 +82,7 @@ describe('layoutTrackBlocks', () => {
     )
 
     expect(blocks).toHaveLength(66)
-    expect(blocks.every((block) => !block.showName && !block.showLength)).toBe(true)
+    expect(blocks.every((block) => !block.showName)).toBe(true)
     expect(blocks[0]?.widthPx).toBeCloseTo(630 / 66, 9)
   })
 
