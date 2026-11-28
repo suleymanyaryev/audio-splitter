@@ -8,9 +8,9 @@ enableAutoUnmount(afterEach)
 
 const Dot = () => h('svg', { 'data-icon': '' })
 
-function mountMenu(items: UiMenuEntry[]) {
+function mountMenu(items: UiMenuEntry[], variant?: 'inverse') {
   return mount(UiMenu, {
-    props: { label: 'More actions', items },
+    props: { label: 'More actions', items, variant },
     slots: { default: () => h('svg') },
     attachTo: document.body,
   })
@@ -90,5 +90,46 @@ describe('UiMenu', () => {
     await flushPromises()
 
     expect(select).not.toHaveBeenCalled()
+  })
+
+  it('makes items with `checked` a choice, the current one checked', async () => {
+    const wrapper = mountMenu([
+      { label: 'System', checked: false, select: () => {} },
+      { label: 'Light', checked: true, select: () => {} },
+    ])
+
+    await openMenu(wrapper)
+
+    const choices = [...document.querySelectorAll('[role="menuitemradio"]')]
+    expect(
+      choices.map((item) => [item.textContent?.trim(), item.getAttribute('aria-checked')]),
+    ).toEqual([
+      ['System', 'false'],
+      ['Light', 'true'],
+    ])
+    expect(menuItems()).toHaveLength(0)
+  })
+
+  it('runs a chosen choice and closes', async () => {
+    const select = vi.fn()
+    const wrapper = mountMenu([{ label: 'Dark', checked: false, select }])
+    await openMenu(wrapper)
+
+    document
+      .querySelector('[role="menuitemradio"]')
+      ?.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    await flushPromises()
+
+    expect(select).toHaveBeenCalledOnce()
+    expect(menu()).toBeNull()
+  })
+
+  it('gives its button the inverse look on the header band', () => {
+    const button = mountMenu([{ label: 'Find duplicates', select: () => {} }], 'inverse').get(
+      'button',
+    )
+
+    expect(button.classes()).toContain('bg-on-band')
+    expect(button.classes()).not.toContain('bg-surface')
   })
 })

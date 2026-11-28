@@ -8,6 +8,11 @@ interface UiMenuItem {
   // An action that throws work away, in rust.
   danger?: boolean
   disabled?: boolean
+  /*
+  Makes the item one of a choice (`menuitemradio`): true on the current one, which shows a check
+  at the end. Left out, the item is a plain action.
+  */
+  checked?: boolean
   select: () => void
 }
 
@@ -25,6 +30,8 @@ import {
   DropdownMenuTrigger,
 } from 'reka-ui'
 
+import { Check } from 'lucide-vue-next'
+
 import UiIconButton from './UiIconButton.vue'
 
 const { size = 'sm', variant = 'secondary' } = defineProps<{
@@ -32,11 +39,17 @@ const { size = 'sm', variant = 'secondary' } = defineProps<{
   label: string
   items: UiMenuEntry[]
   size?: 'xs' | 'sm' | 'md'
-  variant?: 'secondary' | 'ghost'
+  // `inverse` is only for the header band; the menu itself keeps the page's colours.
+  variant?: 'secondary' | 'ghost' | 'inverse'
 }>()
 
 // The button's one icon.
 defineSlots<{ default: () => unknown }>()
+
+// Reka's own radio item needs a radio group around it; a choice here is an item with the radio role.
+function choiceAttributes({ checked }: UiMenuItem) {
+  return checked === undefined ? {} : { role: 'menuitemradio', 'aria-checked': checked }
+}
 
 const ITEM_CLASSES = {
   plain: 'text-ink data-highlighted:bg-land/40',
@@ -64,12 +77,14 @@ const ITEM_CLASSES = {
           <DropdownMenuItem
             v-else
             :disabled="entry.disabled"
+            v-bind="choiceAttributes(entry)"
             class="flex h-8 cursor-pointer items-center gap-2 rounded-control px-2 text-sm font-semibold whitespace-nowrap tint-transition outline-none data-disabled:cursor-not-allowed data-disabled:opacity-40"
             :class="ITEM_CLASSES[entry.danger ? 'danger' : 'plain']"
             @select="entry.select()"
           >
             <component :is="entry.icon" v-if="entry.icon" class="size-4 shrink-0" />
             {{ entry.label }}
+            <Check v-if="entry.checked" class="ml-auto size-4 shrink-0" />
           </DropdownMenuItem>
         </template>
       </DropdownMenuContent>

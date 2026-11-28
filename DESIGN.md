@@ -246,7 +246,7 @@ The waveforms and the loudness curve are the content, so the chrome is quiet: on
 
 Every token has a dark value (`*-dark` in the frontmatter) except `mark`.
 
-**Contrast.** In both themes text holds 4.5:1 against what it sits on, and what is not text but must be seen (a line, a control's border, the focus ring, a fill's edge) holds 3:1. `src/app/styles/__tests__/contrast.spec.ts` checks the pairs the app uses against this rule.
+**Contrast.** In both themes text holds 4.5:1 against what it sits on, and what is not text but must be seen (a line, a control's border, the focus ring, a fill's edge) holds 3:1. `src/app/styles/__tests__/contrast.spec.ts` checks the app's pairs.
 
 ### Primary
 
@@ -332,7 +332,7 @@ Controls (buttons, fields, the file chip, the track strip and its blocks) have `
 
 Every kit component lives in `src/shared/ui/` as `Ui<Name>.vue`: a Reka UI 2 primitive or a native element, styled with Tailwind 4 utilities on the tokens. A new look is a prop or variant of the kit component, not a class string at the call site.
 
-**Focus.** Every interactive element shows `focus-visible:focus-ring`, per the Ink Focus Rule. A mouse press takes no focus from a button, a segmented option, a slider thumb or a row's button, so the next key goes to the view on show ([ADR 0002](docs/adr/0002-keys-belong-to-the-view-on-show.md)); Tab still focuses them.
+**Focus.** Every interactive element shows `focus-visible:focus-ring`, per the Ink Focus Rule. A mouse press takes no focus from a button, option or thumb, so the next key goes to the view on show ([ADR 0002](docs/adr/0002-keys-belong-to-the-view-on-show.md)); Tab still focuses them.
 
 **States.** Every kit control answers the same way:
 
@@ -353,7 +353,7 @@ Every kit component lives in `src/shared/ui/` as `Ui<Name>.vue`: a Reka UI 2 pri
 - **Primary:** the slate fill. One per panel at most: the panel's main action.
 - **Secondary** (default): `surface` with an `edge` border.
 - **Danger:** rust outline and text at rest, filled rust with `on-split` text on hover and pressed. For an action that throws work away.
-- **Inverse:** `on-band` fill with `band` text, white on hover, `on-band-muted` while pressed, only on the header band. Its ring is spelled out (`focus-visible:outline-on-band`), not `focus-ring` plus a colour.
+- **Inverse:** `on-band` fill with `band` text, white on hover, `on-band-muted` while pressed, only on the header band.
 - **Sizes:** `md` 36px, `sm` 32px for title rows, `lg` 40px with Title text for the Export action alone.
 
 A crowded title row uses icon buttons; a button keeps its words where the action needs them (Export, New file, Apply (N), a dialog's actions).
@@ -369,12 +369,13 @@ A crowded title row uses icon buttons; a button keeps its words where the action
 
 ### Menu
 
-`UiMenu`: a short list of actions behind an icon button (`label`, `size`, `variant`), on Reka UI's dropdown menu. Flat, per the Flat Sleeve Rule: `surface`, an `edge` border, `panel` corners, 4px padding, no shadow, 4px under the button and aligned to its end.
+`UiMenu`: a short list of actions behind an icon button (`label`, `size`, `variant`), on Reka UI's dropdown menu. Flat, per the Flat Sleeve Rule: `surface`, an `edge` border, `panel` corners, 4px padding, 4px under the button and aligned to its end.
 
 - An item is 32px tall, Label text with an optional icon 8px before it, `control` corners; highlighted, the 40% land tint.
 - **Danger:** rust text, filled rust with `on-split` text when highlighted. For an action that throws work away.
 - **Separator:** a 1px `hairline` rule between groups.
 - A disabled item is 40% and is skipped by the arrow keys. Choosing an item closes the menu.
+- **Choice:** a checked item ends in a Check.
 
 ### Checkbox
 
@@ -437,7 +438,9 @@ A crowded title row uses icon buttons; a button keeps its words where the action
 
 ### Header band
 
-56px tall, 32px side padding. It holds the mark (a 20px `mark` disc with a 6px `band` hole), the product name in Headline, the file chip (Caption Strong), quiet text, and inverse controls only, the theme switch among them.
+56px tall, 32px side padding. It holds the mark (a 20px `mark` disc with a 6px `band` hole), the product name in Headline, the file chip (Caption Strong), quiet text, and inverse controls only.
+
+- **Theme button:** inverse `md`, named by the choice ("Theme: System"); its icon is the theme in effect, its menu checks the choice.
 
 ### Player bar
 

@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 
 /*
-The theme switch, in a real browser because first paint and the OS scheme can only be checked
+The theme button and its menu, in a real browser because first paint and the OS scheme can only be checked
 there. Each test gets a fresh browser context, so nothing is saved from an earlier one. The OS
 scheme is emulated with `colorScheme`; the saved choice is the page's own `localStorage`.
 */
@@ -20,11 +20,17 @@ async function attributeOf(page: Page) {
   return attribute
 }
 
-async function chooseTheme(page: Page, name: 'System' | 'Light' | 'Dark') {
-  await page.getByRole('radio', { name, exact: true }).click()
+// The header's one theme button, named by the choice ("Theme: System").
+function themeButton(page: Page) {
+  return page.getByRole('button', { name: /^Theme: / })
 }
 
-test.describe('theme switch', () => {
+async function chooseTheme(page: Page, name: 'System' | 'Light' | 'Dark') {
+  await themeButton(page).click()
+  await page.getByRole('menuitemradio', { name, exact: true }).click()
+}
+
+test.describe('theme button', () => {
   test('applies a saved Dark choice before the app mounts, under a light OS', async ({ page }) => {
     await page.emulateMedia({ colorScheme: 'light' })
     await page.goto('/')
@@ -38,13 +44,13 @@ test.describe('theme switch', () => {
     await page.reload({ waitUntil: 'domcontentloaded' })
 
     expect(await themeOf(page)).toEqual({ attribute: 'dark', colorScheme: 'dark' })
-    await expect(page.getByRole('radiogroup', { name: 'Theme' })).toHaveCount(0)
+    await expect(themeButton(page)).toHaveCount(0)
   })
 
   test('follows the OS live on System', async ({ page }) => {
     await page.emulateMedia({ colorScheme: 'light' })
     await page.goto('/')
-    await expect(page.getByRole('radio', { name: 'System', exact: true })).toBeChecked()
+    await expect(themeButton(page)).toHaveAccessibleName('Theme: System')
     await expect.poll(() => attributeOf(page)).toBe('light')
 
     await page.emulateMedia({ colorScheme: 'dark' })
@@ -78,7 +84,9 @@ test.describe('theme switch', () => {
     expect(await themeOf(page)).toEqual({ attribute: 'dark', colorScheme: 'dark' })
 
     await page.reload()
-    await expect(page.getByRole('radio', { name: 'Dark', exact: true })).toBeChecked()
+    await expect(themeButton(page)).toHaveAccessibleName('Theme: Dark')
+    await themeButton(page).click()
+    await expect(page.getByRole('menuitemradio', { name: 'Dark', exact: true })).toBeChecked()
     expect(await themeOf(page)).toEqual({ attribute: 'dark', colorScheme: 'dark' })
   })
 })

@@ -24,6 +24,7 @@ Versions follow [Semantic Versioning](https://semver.org/) applied to the produc
 - The Loudness panel's controls fit on one row: a summary of the settings that unfolds them above the curve (and stays unfolded across visits), Find splits, and a ⋯ menu with Find duplicates and Clear all splits…. The duplicate search reports in the track list's title row, and the contrast curve shows only while contrast is on.
 - The zoom panel's title row holds only the view switch and that view's editing actions, with Apply showing as "Apply (N)" only while there are pending splits. Playing moved to a bar under the view: Back to start, Play, the playhead's time over the length, the play speed, the volume and Export track… or Export range….
 - The whole-file view, the track strip and the loudness curve share one Whole file panel and one time axis, with Export to folder… in its title row beside how many tracks are included, so it is above the fold. The strip is slimmer and shows names only where they fit, and the panels sit closer together.
+- The header's System / Light / Dark switch is one theme button showing the theme in effect; it opens a menu of the three with your choice checked.
 
 ## [2.2.1] - 2026-11-27
 
