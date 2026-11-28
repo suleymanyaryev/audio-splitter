@@ -353,18 +353,22 @@ Every kit component lives in `src/shared/ui/` as `Ui<Name>.vue`: a Reka UI 2 pri
 - **Secondary** (default): `surface` with an `edge` border.
 - **Danger:** rust outline and text at rest, filled rust with `on-split` text on hover and pressed. For an action that throws work away.
 - **Inverse:** `on-band` fill with `band` text, white on hover, `on-band-muted` while pressed, only on the header band. Its ring is spelled out (`focus-visible:outline-on-band`), not `focus-ring` plus a colour.
-- **Sizes:** `md` 36px, `sm` 32px for title rows and table rows, `lg` 40px with Title text for the Export action alone.
+- **Sizes:** `md` 36px, `sm` 32px for title rows, `lg` 40px with Title text for the Export action alone.
 
 A crowded title row uses icon buttons; a button keeps its words where the action needs them (Export, New file, a dialog's actions).
 
 ### IconButton
 
-`UiIconButton`: a square holding one icon, styled as a secondary button; `md` 36px, `sm` 32px. The `primary` variant is a title row's one main action; `inverse` is for the header band.
+`UiIconButton`: a square holding one icon, styled as a secondary button; `md` 36px, `sm` 32px for title rows, `xs` 24px for table rows. The `primary` variant is a title row's one main action; `ghost`, for in-row and player-bar buttons, has no border at rest and the `edge` border on hover; `inverse` is for the header band.
 
 - `label` is required: it is the accessible name and the tooltip.
 - `hint` names the key, which the tooltip says after the label ("Add split (Enter)"); the accessible name stays the label.
 - `reason` says why the button is off ("Apply or delete pending splits first"), and while set the tooltip says it instead.
 - A caller's `class` and listeners go to the button, not to the tooltip around it.
+
+### Checkbox
+
+`UiCheckbox`: a 16px box with `control` corners, an `edge` border on `surface` (ink on hover) and an ink check; the focus ring; 40% when disabled. Its `label` is shown 8px to its right, or kept for screen readers alone (`hideLabel`) in a table row.
 
 ### Tooltip
 
@@ -378,7 +382,7 @@ A crowded title row uses icon buttons; a button keeps its words where the action
 `UiTextField`, a native `input`: ink border on hover, the ink ring on focus, 40% when disabled.
 
 - **Default:** 36px tall, `edge` border on `surface`, at most 224px wide. **Wide:** the same across the whole width, for a dialog.
-- **Compact:** 24px tall and 176px wide, as tall as a title line, so the header holding it does not grow; its visible label sits 12px to its left in `muted` Caption at weight 500. No invalid state.
+- **Compact:** 24px tall and 176px wide (narrower only when its title row is full), as tall as a title line, so the header holding it does not grow; its visible label sits 12px to its left in `muted` Caption at weight 500. No invalid state.
 - **Inline:** reads as its row's text, transparent until hovered (`edge` border) or focused. No invalid state.
 - **Invalid:** `error` sets `aria-invalid`, a rust border and a rust ring; the message sits below in rust Caption Strong, a plain sentence linked by `aria-describedby`.
 - **Muted:** `muted` sets the text in `muted`, for a value the user has not typed.
@@ -403,7 +407,7 @@ A crowded title row uses icon buttons; a button keeps its words where the action
 
 ### Panel
 
-`UiPanel`: a `section` with an `h2`, `panel` corners, a `hairline` border, `surface`, 16px padding. The title row sits 12px above the content; its title is Title, or Headline (`headline`) or Display (`display`) for the panel's one big reading, both holding the row at 36px so switching moves nothing. The right side is `muted` metadata or controls 8px apart, at least 24px from the title; a title-row button is `sm`.
+`UiPanel`: a `section` with an `h2`, `panel` corners, a `hairline` border, `surface`, 16px padding. The title row sits 12px above the content; its title is Title on one line, or Headline (`headline`) or Display (`display`) for the panel's one big reading, both holding the row at 36px so switching moves nothing. The right side is `muted` metadata or controls 8px apart, at least 24px from the title; a title-row button is `sm`.
 
 ### ProgressBar
 
@@ -435,10 +439,13 @@ A crowded title row uses icon buttons; a button keeps its words where the action
 - **Focus:** the `on-track` ring, inside the block.
 - **Text:** the name in Label from 32px wide (4px side padding), the length below in Caption from 72px (10px); narrower, a sliver with no text or padding. Both are always in the `title` and accessible name.
 
-### Split chip and selected row
+### Split chip and track list
 
 - The selected split's number is a 20px filled rust disc, Caption Strong `on-split`, wherever it appears.
-- Table rows are split by `hairline` rules with 6px vertical padding; a clickable row takes the 40% land tint on hover, the selected one the 50% tint and weight 600.
+- Table rows are 28px, split by `hairline` rules; a clickable row takes the 40% land tint on hover, the selected one the 50% tint and weight 600.
+- **Track list:** one row per track: include checkbox, number, name with its match chips, Start, Length, and an `xs` ghost button. The button shows on hover, on a selected row and on focus-within.
+- **Selected split in the list:** a 2px rust line on the top edge of the row whose track starts at it, and that row's Start in rust.
+- **Match chip:** Caption with a `hairline` border and `control` corners, 20px tall: the words as a link, then a × button.
 - A link is underlined in `hairline`, darker on hover, never rust.
 
 ### Canvas drawing rules

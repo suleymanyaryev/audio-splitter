@@ -27,7 +27,7 @@ const VARIANT_CLASSES = {
   default: `${BOXED} max-w-56`,
   wide: BOXED,
   compact:
-    'h-6 w-44 border-edge bg-surface px-2 enabled:hover:border-ink disabled:cursor-not-allowed disabled:opacity-40',
+    'h-6 w-44 max-w-full border-edge bg-surface px-2 enabled:hover:border-ink disabled:cursor-not-allowed disabled:opacity-40',
 }
 
 const model = defineModel<string>({ required: true })
@@ -36,7 +36,7 @@ const errorId = useId()
 </script>
 
 <template>
-  <div>
+  <div class="min-w-0">
     <input
       v-model="model"
       v-bind="$attrs"

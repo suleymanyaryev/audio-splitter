@@ -83,6 +83,44 @@ describe('UiIconButton', () => {
     expect(wrapper.get('button').attributes('disabled')).toBeDefined()
   })
 
+  describe('sizes', () => {
+    it.each([
+      ['md', 'size-9'],
+      ['sm', 'size-8'],
+      ['xs', 'size-6'],
+    ] as const)('is %s, %s', (size, sizeClass) => {
+      const wrapper = mount(UiIconButton, {
+        props: { label: 'Delete split 3', size },
+        slots: { default: '<svg />' },
+      })
+
+      expect(wrapper.get('button').classes()).toContain(sizeClass)
+    })
+  })
+
+  describe('the ghost look', () => {
+    it('has no border at rest and the edge border on hover', () => {
+      const wrapper = mount(UiIconButton, {
+        props: { label: 'Delete split 3', variant: 'ghost' },
+        slots: { default: '<svg />' },
+      })
+
+      const classes = wrapper.get('button').classes()
+      expect(classes).toContain('border-transparent')
+      expect(classes).toContain('enabled:hover:border-edge')
+      expect(classes).not.toContain('border-edge')
+    })
+
+    it('keeps the focus ring', () => {
+      const wrapper = mount(UiIconButton, {
+        props: { label: 'Delete split 3', variant: 'ghost' },
+        slots: { default: '<svg />' },
+      })
+
+      expect(wrapper.get('button').classes()).toContain('focus-visible:focus-ring')
+    })
+  })
+
   describe('focus', () => {
     it('is not taken by a mouse press, so the next key goes to the view on show', () => {
       const wrapper = mount(UiIconButton, {

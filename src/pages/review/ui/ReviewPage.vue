@@ -6,6 +6,7 @@ import {
   Check,
   Download,
   FileDown,
+  Merge,
   Pause,
   Play,
   Plus,
@@ -59,7 +60,8 @@ Every button in the zoom panel's title row is an icon button whose tooltip names
 the zoom view, at the mark in the Range view; the Track view adds no split but has the pending
 splits' buttons: "Add pending split" (at the mark, enabled while there is room and none is
 selected), "Apply" (turns them all into splits and shows the Split view on the first) and "Delete
-pending split" (only while one is selected). "Export track…" is off while the track has pending
+pending split" (only while one is selected) and "Remove track" (track removal on the selected track,
+off while it is the only one). "Export track…" is off while the track has pending
 splits, and its tooltip says why. The zoom view also has
 "Delete split", which deletes the selected split as Delete does on its handle (disabled with none
 selected), and "Play across split", which plays the selected split's clip (and reads "Stop" while
@@ -197,6 +199,11 @@ function deleteSplit() {
   split.deleteSplit(selected.id)
 }
 
+// Track removal: the splits at both ends of the selected track go, joining it to its neighbours.
+function removeTrack() {
+  if (split.selectedTrack !== null) split.removeTrack(split.selectedTrack)
+}
+
 const canAddSplit = computed(() =>
   split.view === 'range' ? split.canAddSplitAtMark : split.canAddSplit,
 )
@@ -312,6 +319,16 @@ const viewOptions = computed(() => [
           <BookmarkMinus class="size-4 shrink-0" />
         </UiIconButton>
         <UiIconButton
+          v-if="split.view === 'track'"
+          size="sm"
+          label="Remove track"
+          :reason="split.tracks.length < 2 ? 'The only track cannot be removed' : undefined"
+          :disabled="split.tracks.length < 2"
+          @click="removeTrack"
+        >
+          <Merge class="size-4 shrink-0" />
+        </UiIconButton>
+        <UiIconButton
           v-if="split.view === 'split'"
           size="sm"
           label="Delete split"
@@ -377,8 +394,12 @@ const viewOptions = computed(() => [
       </p>
     </UiPanel>
 
-    <UiPanel title="Track list" class="col-span-4">
+    <!-- As tall as the zoom panel beside it: the list fills the rest and scrolls inside itself. -->
+    <UiPanel title="Track list" class="col-span-4 flex flex-col">
       <template #actions>
+        <span class="text-sm whitespace-nowrap"
+          >{{ split.exportTrackCount }} of {{ split.tracks.length }} included</span
+        >
         <TrackNamePrefixField />
       </template>
       <TrackList />

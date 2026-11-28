@@ -345,9 +345,17 @@ async function selectSecondSplit(wrapper: ReturnType<typeof mount>) {
 const markedTrack = (wrapper: ReturnType<typeof mount>) =>
   wrapper.get('tr[aria-current="true"] [aria-label^="Select track"]').attributes('aria-label')
 
-// The track list's row that is marked, which reads "Split n" while a split is selected.
+// The track list's start time that marks the selected split: "Select split n at …".
 const markedSplit = (wrapper: ReturnType<typeof mount>) =>
-  wrapper.get('tr[aria-current="true"]').text()
+  wrapper.get('tbody [aria-current="true"][aria-label^="Select split"]').attributes('aria-label')
+
+// The track list's include checkbox of a track, by its place in the file.
+function includeBox(wrapper: ReturnType<typeof mount>, trackNumber: number) {
+  const label = wrapper
+    .findAll('span[id]')
+    .find((span) => span.text() === `Include track ${trackNumber}`)
+  return wrapper.get(`[role="checkbox"][aria-labelledby="${label?.attributes('id')}"]`)
+}
 
 const question = () => document.querySelector('[role="alertdialog"]')
 function questionButton(text: string) {
@@ -463,7 +471,7 @@ describe('ReviewPage', () => {
       pressKey('x')
       await wrapper.vm.$nextTick()
       expect(split.tracks.map((track) => track.isLeftOut)).toEqual([false, true, false])
-      expect(wrapper.find('button[aria-label="Bring back track 2"]').exists()).toBe(true)
+      expect(includeBox(wrapper, 2).attributes('aria-checked')).toBe('false')
 
       pressKey('x')
       await wrapper.vm.$nextTick()
@@ -526,6 +534,74 @@ describe('ReviewPage', () => {
 
       expect(panel.get('h2').text()).toBe('Track list')
       expect(panel.get('label').text()).toBe('Prefix')
+    })
+  })
+
+  describe('the track list', () => {
+    it('says how many tracks are included in its title row', async () => {
+      const wrapper = mountPage()
+      const panel = () =>
+        wrapper.get('section[aria-labelledby]:has(input[aria-label="Track name prefix"])')
+      expect(panel().text()).toContain('3 of 3 included')
+
+      await includeBox(wrapper, 3).trigger('click')
+
+      expect(panel().text()).toContain('2 of 3 included')
+    })
+
+    it('deletes the split a row’s track starts at with the row’s Delete split', async () => {
+      const wrapper = mountPage()
+      const split = useSplitStore()
+
+      await wrapper.get('button[aria-label="Delete split 1"]').trigger('click')
+
+      expect(split.splits.map((point) => point.seconds)).toEqual([71.5])
+      expect(split.tracks).toHaveLength(2)
+    })
+
+    it('selects a split from a track’s Start time and opens the Split view on it', async () => {
+      const wrapper = await mountPageWithTrack(1)
+      const split = useSplitStore()
+
+      await wrapper.get('button[aria-label="Select split 2 at 0:01:11.50"]').trigger('click')
+
+      expect(split.selectedSplit?.seconds).toBe(71.5)
+      expect(viewOption(wrapper, 'Split').attributes('aria-checked')).toBe('true')
+      expect(panelTitle(wrapper)).toContain('0:01:11.50')
+    })
+  })
+
+  describe('Remove track', () => {
+    it('is in the title row in the Track view only, with no key', async () => {
+      const wrapper = await mountPageWithTrack(2)
+
+      expect(await tooltipOf(wrapper.get('button[aria-label="Remove track"]'))).toBe('Remove track')
+
+      await viewOption(wrapper, 'Split').trigger('click')
+
+      expect(wrapper.find('button[aria-label="Remove track"]').exists()).toBe(false)
+    })
+
+    it('removes the selected track, joining it to its neighbours', async () => {
+      const wrapper = await mountPageWithTrack(2)
+      const split = useSplitStore()
+
+      await wrapper.get('button[aria-label="Remove track"]').trigger('click')
+
+      expect(split.splits).toHaveLength(0)
+      expect(split.tracks).toHaveLength(1)
+    })
+
+    it('is off for the only track, saying why', async () => {
+      const wrapper = await mountPageWithTrack(2)
+      const split = useSplitStore()
+      split.deleteSplit(split.splits[1]!.id)
+      split.deleteSplit(split.splits[0]!.id)
+      split.selectTrack(split.tracks[0]!)
+      await wrapper.vm.$nextTick()
+
+      const button = wrapper.get('button[aria-label="Remove track"]')
+      expect(button.attributes('disabled')).toBeDefined()
     })
   })
 
@@ -1631,12 +1707,13 @@ describe('ReviewPage', () => {
   })
 
   describe('pending splits', () => {
-    it('are Add pending split and Apply after the view control in the Track view, then Back, Play and Export', async () => {
+    it('are Add pending split, Apply and Remove track after the view control in the Track view, then Back, Play and Export', async () => {
       const wrapper = await mountPageWithTrack(2)
 
       expect(titleRowButtons(wrapper)).toEqual([
         'Add pending split',
         'Apply',
+        'Remove track',
         'Back to track start',
         'Play',
         'Export track…',
@@ -1645,16 +1722,17 @@ describe('ReviewPage', () => {
       ])
     })
 
-    it('add a Delete pending split between Apply and Back only while one is selected', async () => {
+    it('add a Delete pending split between Apply and Remove track only while one is selected', async () => {
       const wrapper = await mountWithMark()
       expect(deletePendingButton(wrapper).exists()).toBe(false)
 
       await addPendingButton(wrapper).trigger('click')
 
-      expect(titleRowButtons(wrapper).slice(0, 4)).toEqual([
+      expect(titleRowButtons(wrapper).slice(0, 5)).toEqual([
         'Add pending split',
         'Apply',
         'Delete pending split',
+        'Remove track',
         'Back to track start',
       ])
 
@@ -1917,15 +1995,15 @@ describe('ReviewPage', () => {
       expect(split.selectedTrack?.number).toBe(2)
     })
 
-    it('is asked before a Track list merge or trash button deletes one of the track’s end splits', async () => {
+    it('is asked before Remove track or a row’s Delete split deletes one of the track’s end splits', async () => {
       const { split, wrapper } = await mountWithPending()
 
-      await wrapper.get('button[aria-label="Remove track 3"]').trigger('click')
+      await wrapper.get('button[aria-label="Remove track"]').trigger('click')
       await flushPromises()
       expect(question()?.textContent).toContain('Discard 2 pending splits?')
       await clickElement(questionButton('Cancel'))
 
-      await wrapper.get('button[aria-label^="Delete split at 0:00:21.00"]').trigger('click')
+      await wrapper.get('button[aria-label="Delete split 1"]').trigger('click')
       await flushPromises()
       expect(question()?.textContent).toContain('Discard 2 pending splits?')
       expect(split.splits).toHaveLength(2)
@@ -1936,7 +2014,7 @@ describe('ReviewPage', () => {
     it('is asked before a split is selected from the Track list or the track strip', async () => {
       const { split, wrapper } = await mountWithPending()
 
-      await wrapper.get('tr:has(button[aria-label^="Delete split at 0:00:21.00"])').trigger('click')
+      await wrapper.get('button[aria-label="Select split 1 at 0:00:21.00"]').trigger('click')
       await flushPromises()
 
       expect(question()?.textContent).toContain('Discard 2 pending splits?')
@@ -2173,11 +2251,10 @@ describe('ReviewPage', () => {
   })
 
   describe('the keys on the page', () => {
-    it('move the selected split in the Split view after a click on its track-list row, with the focus on the page', async () => {
+    it('move the selected split in the Split view after a click on its start time in the track list, with the focus on the page', async () => {
       const wrapper = await mountPageOnSplit()
       const split = useSplitStore()
-      const row = wrapper.findAll('tr').find((candidate) => candidate.text().startsWith('Split 2'))
-      await row!.trigger('click')
+      await mouseClick(wrapper.get('button[aria-label="Select split 2 at 0:01:11.50"]').element)
       expect(document.activeElement).toBe(document.body)
 
       pressKey('ArrowLeft')
@@ -2797,14 +2874,14 @@ describe('ReviewPage', () => {
     it('selects the next split on ], marks its row, centres the window and titles it', async () => {
       const wrapper = await mountPageOnSplit()
       const split = useSplitStore()
-      expect(markedSplit(wrapper)).toContain('Split 1')
+      expect(markedSplit(wrapper)).toContain('split 1 at')
 
       const event = pressKey(NEXT.key, { code: NEXT.code })
       await wrapper.vm.$nextTick()
 
       expect(split.selectedSplit?.seconds).toBe(71.5)
       expect(split.zoomCentreSeconds).toBe(71.5)
-      expect(markedSplit(wrapper)).toContain('Split 2')
+      expect(markedSplit(wrapper)).toContain('split 2 at')
       expect(panelTitle(wrapper)).toBe('0:01:11.50')
       expect(event.defaultPrevented).toBe(true)
     })
@@ -2819,7 +2896,7 @@ describe('ReviewPage', () => {
       await wrapper.vm.$nextTick()
 
       expect(split.zoomCentreSeconds).toBe(21)
-      expect(markedSplit(wrapper)).toContain('Split 1')
+      expect(markedSplit(wrapper)).toContain('split 1 at')
       expect(panelTitle(wrapper)).toBe('0:00:21.00')
       expect(event.defaultPrevented).toBe(true)
     })
@@ -2830,7 +2907,7 @@ describe('ReviewPage', () => {
       pressKey('+', { code: NEXT.code })
       await wrapper.vm.$nextTick()
 
-      expect(markedSplit(wrapper)).toContain('Split 2')
+      expect(markedSplit(wrapper)).toContain('split 2 at')
     })
 
     describe('at the first and last split', () => {
@@ -2914,7 +2991,7 @@ describe('ReviewPage', () => {
 
         expect(split.selectedSplit?.seconds).toBe(21)
         expect(split.zoomCentreSeconds).toBe(21)
-        expect(markedSplit(wrapper)).toContain('Split 1')
+        expect(markedSplit(wrapper)).toContain('split 1 at')
         expect(panelTitle(wrapper)).toBe('0:00:21.00')
         expect(event.defaultPrevented).toBe(true)
       })
@@ -2928,7 +3005,7 @@ describe('ReviewPage', () => {
 
         expect(split.selectedSplit?.seconds).toBe(71.5)
         expect(split.zoomCentreSeconds).toBe(71.5)
-        expect(markedSplit(wrapper)).toContain('Split 2')
+        expect(markedSplit(wrapper)).toContain('split 2 at')
         expect(event.defaultPrevented).toBe(true)
       })
 
@@ -3008,7 +3085,7 @@ describe('ReviewPage', () => {
         await wrapper.vm.$nextTick()
 
         expect(useSplitStore().selectedSplit?.seconds).toBe(21)
-        expect(markedSplit(wrapper)).toContain('Split 1')
+        expect(markedSplit(wrapper)).toContain('split 1 at')
         expect(next.defaultPrevented).toBe(false)
         expect(previous.defaultPrevented).toBe(false)
       },

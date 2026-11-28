@@ -18,6 +18,10 @@ Versions follow [Semantic Versioning](https://semver.org/) applied to the produc
 
 ## [Unreleased]
 
+### Changed
+
+- The track list shows one compact row per track: a checkbox includes it in the export, a dot on its start time flags a doubtful split, clicking the start time selects that split, and "Delete split N" joins the track onto the one before. Remove track moved to the zoom panel's Track view.
+
 ## [2.2.1] - 2026-11-27
 
 ### Fixed

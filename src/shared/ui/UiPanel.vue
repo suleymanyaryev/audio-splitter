@@ -18,7 +18,8 @@ const titleId = useId()
 
 const titleClasses = computed(() => {
   if (display) return 'text-display font-semibold'
-  return headline ? 'text-lg font-bold' : 'text-base font-semibold'
+  // A plain title is a short label, kept on one line however full the actions beside it are.
+  return headline ? 'text-lg font-bold' : 'shrink-0 text-base font-semibold whitespace-nowrap'
 })
 </script>
 
@@ -36,7 +37,7 @@ const titleClasses = computed(() => {
       <h2 :id="titleId" :class="titleClasses">
         {{ title }}
       </h2>
-      <div v-if="slots.actions" class="flex items-center gap-2 text-muted">
+      <div v-if="slots.actions" class="flex min-w-0 items-center gap-2 text-muted">
         <slot name="actions" />
       </div>
     </div>
