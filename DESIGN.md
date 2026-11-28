@@ -355,7 +355,7 @@ Every kit component lives in `src/shared/ui/` as `Ui<Name>.vue`: a Reka UI 2 pri
 - **Inverse:** `on-band` fill with `band` text, white on hover, `on-band-muted` while pressed, only on the header band. Its ring is spelled out (`focus-visible:outline-on-band`), not `focus-ring` plus a colour.
 - **Sizes:** `md` 36px, `sm` 32px for title rows, `lg` 40px with Title text for the Export action alone.
 
-A crowded title row uses icon buttons; a button keeps its words where the action needs them (Export, New file, a dialog's actions).
+A crowded title row uses icon buttons; a button keeps its words where the action needs them (Export, New file, Apply (N), a dialog's actions).
 
 ### IconButton
 
@@ -438,6 +438,10 @@ A crowded title row uses icon buttons; a button keeps its words where the action
 
 56px tall, 32px side padding. It holds the mark (a 20px `mark` disc with a 6px `band` hole), the product name in Headline, the file chip (Caption Strong), quiet text, and inverse controls only, the theme switch among them.
 
+### Player bar
+
+The zoom panel's row 12px under its view. Left: ghost Back to start, Play (the panel's primary) and the playhead's time over the length in Label ("0:00:41.20 / 0:02:13.15"). Right: the play speed, the volume, a 20px `hairline` divider and a ghost Export, absent in the Split view. The saved-file line sits under it.
+
 ### Track strip and track blocks
 
 - **Strip:** a 56px `land` ground with `control` corners.
@@ -502,6 +506,8 @@ The whole-file waveform, the loudness curve, the contrast lane and the zoom pane
 - **Failure:** a failure to play is one line of `muted` text at the bottom centre.
 
 ### Named Rules
+
+**The Title-Row Rule.** A title-row button that cannot apply in the view on show is hidden; one that applies but is blocked stays, disabled, and its tooltip says why. One that acts on several says how many in its label ("Apply (2)").
 
 **The Land Rule.** A gap is always drawn as land, never as waveform, and never narrower than 12 px in a whole-file view.
 

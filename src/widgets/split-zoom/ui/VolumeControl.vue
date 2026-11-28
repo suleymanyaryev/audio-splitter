@@ -8,7 +8,7 @@ import { formatVolume } from '../lib/format-volume.ts'
 import { usePlayerStore } from '../model/player.ts'
 
 /*
-The end of the zoom panel's title row, in all three views: how loud the player is heard
+After the play speed in the zoom panel's player bar, in all three views: how loud the player is heard
 (docs/concepts/09-volume-is-gain.md). The player owns the level and the mute flag; this only shows
 and sets them. The slider is in dB, so every step is the same change in loudness.
 */
@@ -18,6 +18,7 @@ const player = usePlayerStore()
 <template>
   <div class="flex items-center gap-1">
     <UiIconButton
+      variant="ghost"
       size="sm"
       :label="player.isMuted ? 'Unmute' : 'Mute'"
       @click="player.toggleMute()"

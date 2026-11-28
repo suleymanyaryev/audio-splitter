@@ -234,11 +234,26 @@ async function pressEnterInField() {
   await flushPromises()
 }
 
-// The buttons of the zoom panel's title row, in order.
+// The buttons of the zoom panel's title row after the view control, in order, by name.
 function titleRowButtons(wrapper: ReturnType<typeof mount>) {
   const row = new DOMWrapper(wrapper.get('h2.text-lg, h2.text-display').element.parentElement!)
-  return row.findAll('button[aria-label]').map((button) => button.attributes('aria-label'))
+  return row.findAll('button:not([role="radio"])').map((button) => nameOf(button))
 }
+
+// The player bar under the zoom panel's view.
+const playerBar = (wrapper: ReturnType<typeof mount>) =>
+  wrapper.get('[role="group"][aria-label="Player"]')
+
+// The player bar's buttons, in order, by name.
+function playerBarButtons(wrapper: ReturnType<typeof mount>) {
+  return playerBar(wrapper)
+    .findAll('button')
+    .map((button) => nameOf(button))
+}
+
+// The player bar's time: the playhead's over the length of what is on show.
+const playheadTime = (wrapper: ReturnType<typeof mount>) =>
+  playerBar(wrapper).get('[role="timer"]').text()
 
 // Track 2 exported under its default name: the saved line is on show.
 async function exportTrack2() {
@@ -260,7 +275,16 @@ async function mountWithMark(seconds = 40) {
 
 const addPendingButton = (wrapper: ReturnType<typeof mount>) =>
   wrapper.get('button[aria-label="Add pending split"]')
-const applyButton = (wrapper: ReturnType<typeof mount>) => wrapper.get('button[aria-label="Apply"]')
+// "Apply (N)", a button with words, since its count must show.
+function applyButton(wrapper: ReturnType<typeof mount>) {
+  const button = wrapper
+    .findAll('button')
+    .find((candidate) => candidate.text().startsWith('Apply ('))
+  if (!button) throw new Error('no Apply button')
+  return button
+}
+const hasApplyButton = (wrapper: ReturnType<typeof mount>) =>
+  wrapper.findAll('button').some((candidate) => candidate.text().startsWith('Apply ('))
 const deletePendingButton = (wrapper: ReturnType<typeof mount>) =>
   wrapper.find('button[aria-label="Delete pending split"]')
 const playheadInRange = (wrapper: ReturnType<typeof mount>) =>
@@ -736,20 +760,44 @@ describe('ReviewPage', () => {
   })
 
   describe('the title row’s icon buttons', () => {
-    it('are Add split, Delete split and Play across split in the Split view, named and told by their keys', async () => {
+    it('are Add split and Delete split in the Split view, named and told by their keys', async () => {
       const wrapper = await mountPageOnSplit()
-      const names = iconButtons(wrapper)
-        .map((button) => nameOf(button))
-        .filter((name) => ['Add split', 'Delete split', 'Play across split'].includes(name))
 
-      expect(names).toEqual(['Add split', 'Delete split', 'Play across split'])
+      expect(titleRowButtons(wrapper)).toEqual(['Add split', 'Delete split'])
       expect(await tooltipOf(deleteSplitButton(wrapper))).toBe('Delete split (Delete)')
-      expect(await tooltipOf(auditionButton(wrapper))).toBe('Play across split (Space)')
 
       // A disabled button takes no focus, so the window moves off the split to enable Add split.
       useSplitStore().moveZoomTo(46)
       await wrapper.vm.$nextTick()
       expect(await tooltipOf(addSplitButton(wrapper))).toBe('Add split')
+    })
+
+    it('keep Delete split in the Split view with no split selected, disabled, its reason as its tooltip', async () => {
+      const wrapper = await mountAtCentre(46)
+      const button = deleteSplitButton(wrapper)
+
+      expect(titleRowButtons(wrapper)).toEqual(['Add split', 'Delete split'])
+      expect(button.attributes('disabled')).toBeDefined()
+      // A disabled button takes no focus event from the test tools, so the event goes direct.
+      button.element.dispatchEvent(new FocusEvent('focus'))
+      await wrapper.vm.$nextTick()
+      expect(document.querySelector('[role="tooltip"]')?.textContent).toBe('Select a split first')
+    })
+
+    it('are Add pending split and Remove track in the Track view with no pending split, with no Add split', async () => {
+      const wrapper = await mountPageWithTrack(2)
+
+      expect(titleRowButtons(wrapper)).toEqual(['Add pending split', 'Remove track'])
+    })
+
+    it('are Add split alone in the Range view, told by its key', async () => {
+      const wrapper = await mountPageWithRange()
+      useSplitStore().placeMark(15)
+      await wrapper.vm.$nextTick()
+
+      expect(titleRowButtons(wrapper)).toEqual(['Add split'])
+      expect(await tooltipOf(addSplitButton(wrapper))).toBe('Add split (Enter)')
+      expect(addSplitButton(wrapper).attributes('disabled')).toBeUndefined()
     })
 
     it('keep today’s enabled states in the Split view', async () => {
@@ -767,6 +815,15 @@ describe('ReviewPage', () => {
       expect(auditionButton(wrapper).attributes('disabled')).toBeDefined()
     })
 
+    it('leave the view control and Export to folder with their words', () => {
+      const wrapper = mountPage()
+
+      expect(viewOption(wrapper, 'Split').text()).toBe('Split')
+      expect(exportButton(wrapper).text()).toBe('Export to folder…')
+    })
+  })
+
+  describe('the player bar', () => {
     it('say Stop (Space) in the Split view while a clip is decoded, and Pause (Space) while it plays', async () => {
       const wrapper = await mountPageOnSplit()
       const player = usePlayerStore()
@@ -779,25 +836,99 @@ describe('ReviewPage', () => {
       expect(await tooltipOf(auditionButton(wrapper))).toBe('Pause (Space)')
     })
 
-    it('are Back to track start and Play in the Track view, with no Add split', async () => {
+    it('are Back to track start, Play, the play speed, the volume and Export track… in the Track view', async () => {
       const wrapper = await mountPageWithTrack(2)
 
-      expect(wrapper.find('button[aria-label="Add split"]').exists()).toBe(false)
+      expect(playerBarButtons(wrapper)).toEqual([
+        'Back to track start',
+        'Play',
+        'Reset play speed, now 1.0×',
+        'Mute',
+        'Export track…',
+      ])
       expect(await tooltipOf(wrapper.get('button[aria-label="Back to track start"]'))).toBe(
         'Back to track start (Home)',
       )
       expect(await tooltipOf(rangeButton(wrapper))).toBe('Play (Space)')
     })
 
-    it('are Add split, Back to range start and Play in the Range view, with their keys', async () => {
+    it('are Back to range start, Play, the play speed, the volume and Export range… in the Range view', async () => {
       const wrapper = await mountPageWithRange()
-      useSplitStore().placeMark(15)
-      await wrapper.vm.$nextTick()
 
-      expect(await tooltipOf(addSplitButton(wrapper))).toBe('Add split (Enter)')
+      expect(playerBarButtons(wrapper)).toEqual([
+        'Back to range start',
+        'Play',
+        'Reset play speed, now 1.0×',
+        'Mute',
+        'Export range…',
+      ])
       expect(await tooltipOf(backButton(wrapper))).toBe('Back to range start (Home)')
       expect(await tooltipOf(rangeButton(wrapper))).toBe('Play (Space)')
-      expect(addSplitButton(wrapper).attributes('disabled')).toBeUndefined()
+    })
+
+    it('are Back to audition start, Play across split, the play speed and the volume in the Split view, with no export', async () => {
+      const wrapper = await mountPageOnSplit()
+
+      expect(playerBarButtons(wrapper)).toEqual([
+        'Back to audition start',
+        'Play across split',
+        'Reset play speed, now 1.0×',
+        'Mute',
+      ])
+      expect(await tooltipOf(auditionButton(wrapper))).toBe('Play across split (Space)')
+    })
+
+    it('play, pause and go back to the start of what is on show', async () => {
+      const wrapper = await mountPageWithTrack(2)
+      const player = usePlayerStore()
+      const toggle = vi.spyOn(player, 'toggle').mockImplementation(() => {})
+      const backToStart = vi.spyOn(player, 'backToStart')
+
+      await rangeButton(wrapper).trigger('click')
+      expect(toggle).toHaveBeenCalledTimes(1)
+
+      player.status = 'playing'
+      await wrapper.vm.$nextTick()
+      await rangeButton(wrapper).trigger('click')
+      expect(toggle).toHaveBeenCalledTimes(2)
+
+      await wrapper.get('button[aria-label="Back to track start"]').trigger('click')
+      expect(backToStart).toHaveBeenCalledTimes(1)
+    })
+
+    it('show the playhead’s time over the track’s length, to the hundredth', async () => {
+      // Track 2 runs 21 s to 71.5 s.
+      const wrapper = await mountPageWithTrack(2)
+      expect(playheadTime(wrapper)).toBe('0:00:00.00 / 0:00:50.50')
+
+      usePlayerStore().seek(40.25)
+      await wrapper.vm.$nextTick()
+      expect(playheadTime(wrapper)).toBe('0:00:19.25 / 0:00:50.50')
+    })
+
+    it('show where the sound is while it plays', async () => {
+      const wrapper = await mountPageWithTrack(2)
+      const player = usePlayerStore()
+      vi.spyOn(player, 'playheadSeconds').mockReturnValue(30)
+
+      player.status = 'playing'
+      await wrapper.vm.$nextTick()
+
+      expect(playheadTime(wrapper)).toBe('0:00:09.00 / 0:00:50.50')
+    })
+
+    it('show the playhead’s time over the range’s length, and over the audition’s 8 s', async () => {
+      const range = await mountPageWithRange()
+      expect(playheadTime(range)).toBe('0:00:00.00 / 0:00:10.00')
+
+      const onSplit = await mountPageOnSplit()
+      expect(playheadTime(onSplit)).toBe('0:00:00.00 / 0:00:08.00')
+    })
+
+    it('show no time while nothing is on show', async () => {
+      const wrapper = await mountAtCentre(46)
+
+      expect(playerBar(wrapper).find('[role="timer"]').exists()).toBe(false)
     })
 
     it('have a Play whose name and tooltip follow its state in the Track view and the Range view', async () => {
@@ -815,13 +946,6 @@ describe('ReviewPage', () => {
         expect(nameOf(rangeButton(wrapper))).toBe(label)
         expect(await tooltipOf(rangeButton(wrapper))).toBe(`${label} (Space)`)
       }
-    })
-
-    it('leave the view control and Export to folder with their words', () => {
-      const wrapper = mountPage()
-
-      expect(viewOption(wrapper, 'Split').text()).toBe('Split')
-      expect(exportButton(wrapper).text()).toBe('Export to folder…')
     })
   })
 
@@ -1585,16 +1709,13 @@ describe('ReviewPage', () => {
       Reflect.deleteProperty(globalThis, 'showDirectoryPicker')
     })
 
-    it('has "Export track…" after Play in the Track view and "Export range…" in the Range view, and neither in the Split view', async () => {
-      // The play speed's reset button and the volume's mute button end every title row, after these.
+    it('ends the player bar with "Export track…" in the Track view and "Export range…" in the Range view, and has neither in the Split view', async () => {
       const track = await mountPageWithTrack(2)
-      const trackNames = titleRowButtons(track)
-      expect(trackNames.at(-3)).toBe('Export track…')
-      expect(trackNames.at(-4)).toBe('Play')
+      expect(playerBarButtons(track).at(-1)).toBe('Export track…')
       expect(await tooltipOf(exportButtonOf(track, 'Export track…'))).toBe('Export track…')
 
       const range = await mountPageWithRange()
-      expect(titleRowButtons(range).at(-3)).toBe('Export range…')
+      expect(playerBarButtons(range).at(-1)).toBe('Export range…')
 
       const onSplit = await mountPageOnSplit()
       expect(onSplit.find('button[aria-label^="Export "]').exists()).toBe(false)
@@ -1672,6 +1793,16 @@ describe('ReviewPage', () => {
     })
 
     describe('the saved line', () => {
+      it('shows under the player bar', async () => {
+        const wrapper = await exportTrack2()
+
+        expect(
+          playerBar(wrapper).element.compareDocumentPosition(savedLine(wrapper).element) &
+            Node.DOCUMENT_POSITION_FOLLOWING,
+        ).toBeTruthy()
+        expect(playerBar(wrapper).element.contains(savedLine(wrapper).element)).toBe(false)
+      })
+
       it('goes at the next press in the view', async () => {
         const wrapper = await exportTrack2()
 
@@ -1837,19 +1968,18 @@ describe('ReviewPage', () => {
   })
 
   describe('pending splits', () => {
-    it('are Add pending split, Apply and Remove track after the view control in the Track view, then Back, Play and Export', async () => {
-      const wrapper = await mountPageWithTrack(2)
+    it('are Add pending split and Remove track after the view control in the Track view, with "Apply (N)" between them while there are pending splits', async () => {
+      const wrapper = await mountWithMark()
+      expect(titleRowButtons(wrapper)).toEqual(['Add pending split', 'Remove track'])
 
-      expect(titleRowButtons(wrapper)).toEqual([
-        'Add pending split',
-        'Apply',
-        'Remove track',
-        'Back to track start',
-        'Play',
-        'Export track…',
-        'Reset play speed, now 1.0×',
-        'Mute',
-      ])
+      const split = useSplitStore()
+      split.addPendingSplit(30, false)
+      await wrapper.vm.$nextTick()
+      expect(titleRowButtons(wrapper)).toEqual(['Add pending split', 'Apply (1)', 'Remove track'])
+
+      split.addPendingSplit(50, false)
+      await wrapper.vm.$nextTick()
+      expect(titleRowButtons(wrapper)).toEqual(['Add pending split', 'Apply (2)', 'Remove track'])
     })
 
     it('add a Delete pending split between Apply and Remove track only while one is selected', async () => {
@@ -1858,12 +1988,11 @@ describe('ReviewPage', () => {
 
       await addPendingButton(wrapper).trigger('click')
 
-      expect(titleRowButtons(wrapper).slice(0, 5)).toEqual([
+      expect(titleRowButtons(wrapper)).toEqual([
         'Add pending split',
-        'Apply',
+        'Apply (1)',
         'Delete pending split',
         'Remove track',
-        'Back to track start',
       ])
 
       useSplitStore().deselectPendingSplit()
@@ -1871,15 +2000,14 @@ describe('ReviewPage', () => {
       expect(deletePendingButton(wrapper).exists()).toBe(false)
     })
 
-    it('are icon buttons with tooltips: Add pending split (Enter), Apply, Delete pending split (Delete)', async () => {
+    it('are icon buttons with tooltips, Add pending split (Enter) and Delete pending split (Delete), and Apply says its count in words', async () => {
       const wrapper = await mountWithMark()
 
       expect(await tooltipOf(addPendingButton(wrapper))).toBe('Add pending split (Enter)')
 
       useSplitStore().addPendingSplit(30, true)
       await wrapper.vm.$nextTick()
-      expect(applyButton(wrapper).text()).toBe('')
-      expect(await tooltipOf(applyButton(wrapper))).toBe('Apply')
+      expect(applyButton(wrapper).text()).toBe('Apply (1)')
       expect(await tooltipOf(deletePendingButton(wrapper))).toBe('Delete pending split (Delete)')
     })
 
@@ -1887,7 +2015,7 @@ describe('ReviewPage', () => {
       for (const wrapper of [await mountPageOnSplit(), await mountPageWithRange()]) {
         const labels = titleRowButtons(wrapper)
         expect(labels).not.toContain('Add pending split')
-        expect(labels).not.toContain('Apply')
+        expect(hasApplyButton(wrapper)).toBe(false)
         expect(labels).not.toContain('Delete pending split')
       }
     })
@@ -1958,9 +2086,9 @@ describe('ReviewPage', () => {
     })
 
     describe('Apply', () => {
-      it('is disabled with no pending split, and enabled with one, selected or not', async () => {
+      it('is absent with no pending split, and there with one, selected or not', async () => {
         const wrapper = await mountWithMark()
-        expect(applyButton(wrapper).attributes('disabled')).toBeDefined()
+        expect(hasApplyButton(wrapper)).toBe(false)
 
         const split = useSplitStore()
         split.addPendingSplit(30, false)
@@ -1970,6 +2098,10 @@ describe('ReviewPage', () => {
         split.selectPendingSplit(30)
         await wrapper.vm.$nextTick()
         expect(applyButton(wrapper).attributes('disabled')).toBeUndefined()
+
+        split.deleteSelectedPendingSplit()
+        await wrapper.vm.$nextTick()
+        expect(hasApplyButton(wrapper)).toBe(false)
       })
 
       it('turns them into splits and shows the Split view on the first new one, centred', async () => {
@@ -2191,11 +2323,13 @@ describe('ReviewPage', () => {
     ] as const
 
     describe.each(views)('in the %s view', (_, mountView) => {
-      it('ends the title row with a Mute button and a slider named Volume that reads in dB', async () => {
+      it('has a Mute button and a slider named Volume that reads in dB in the player bar', async () => {
         const wrapper = await mountView()
         const slider = await volumeSlider(wrapper)
 
-        expect(titleRowButtons(wrapper).at(-1)).toBe('Mute')
+        expect(playerBar(wrapper).find('[role="slider"][aria-label="Volume"]').exists()).toBe(true)
+        expect(playerBarButtons(wrapper)).toContain('Mute')
+        expect(titleRowButtons(wrapper)).not.toContain('Mute')
         expect(await tooltipOf(muteButton(wrapper))).toBe('Mute')
         expect(slider.attributes('aria-valuemin')).toBe('-40')
         expect(slider.attributes('aria-valuemax')).toBe('0')
@@ -2264,11 +2398,16 @@ describe('ReviewPage', () => {
     ] as const
 
     describe.each(views)('in the %s view', (_, mountView, where) => {
-      it('sits just before the volume control in the title row, with the speed on its button and a slider named Play speed that reads it', async () => {
+      it('sits just before the volume control in the player bar, with the speed on its button and a slider named Play speed that reads it', async () => {
         const wrapper = await mountView()
         const slider = await playSpeedSlider(wrapper)
 
-        expect(titleRowButtons(wrapper).slice(-2)).toEqual(['Reset play speed, now 1.0×', 'Mute'])
+        const buttons = playerBarButtons(wrapper)
+        expect(buttons.slice(buttons.indexOf('Mute') - 1, buttons.indexOf('Mute') + 1)).toEqual([
+          'Reset play speed, now 1.0×',
+          'Mute',
+        ])
+        expect(titleRowButtons(wrapper)).not.toContain('Reset play speed, now 1.0×')
         expect(playSpeedButton(wrapper).text()).toBe('1.0×')
         expect(slider.attributes('aria-valuemin')).toBe('0.5')
         expect(slider.attributes('aria-valuemax')).toBe('2')

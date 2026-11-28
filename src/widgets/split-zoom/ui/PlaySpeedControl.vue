@@ -12,7 +12,7 @@ import { formatPlaySpeed } from '../lib/format-play-speed.ts'
 import { usePlayerStore } from '../model/player.ts'
 
 /*
-Just before the volume control in the zoom panel's title row, in all three views: how fast the
+Just before the volume control in the zoom panel's player bar, in all three views: how fast the
 player plays, with the pitch kept (docs/concepts/10-speed-without-pitch.md). The player owns the
 play speed; this only shows and sets it. The button shows the speed and brings it back to 1.0, and
 is always on, as there is nothing to guard.
