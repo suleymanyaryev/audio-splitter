@@ -10,7 +10,8 @@ In the zoom panel's player bar, after Play: the playhead's time over the length 
 both from its start ("0:00:41.20 / 0:02:13.15"), or nothing while nothing is. While the player
 plays, the playhead follows the audio, which Vue does not see, so it is copied here when the sound
 starts and on each frame; otherwise it is the resting place, which Vue does see. It is a timer,
-which a screen reader does not announce on every change.
+which a screen reader does not announce on every change. Albert Sans has no tabular figures, so
+the box is as wide as its 23 characters in zeros, and the bar does not shift as the digits change.
 */
 const player = usePlayerStore()
 const heardSeconds = ref<number | null>(null)
@@ -38,7 +39,7 @@ const time = computed(() => {
     v-if="time !== null"
     role="timer"
     aria-label="Playhead time"
-    class="text-sm font-semibold whitespace-nowrap text-ink tabular-nums"
+    class="inline-block min-w-[23ch] text-sm font-semibold whitespace-nowrap text-ink"
   >
     {{ time }}
   </span>

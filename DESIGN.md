@@ -462,7 +462,7 @@ The zoom panel's row 12px under its view. Left: ghost Back to start, Play (the p
 - Table rows are 28px, split by `hairline` rules; a clickable row takes the 40% land tint on hover, the selected one the 50% tint and weight 600.
 - **Track list:** one row per track: include checkbox, number, name with its match chips, Start, Length, and an `xs` ghost button. The button shows on hover, on a selected row and on focus-within.
 - **Selected split in the list:** a 2px rust line on the top edge of the row whose track starts at it, and that row's Start in rust.
-- **Match chip:** Caption with a `hairline` border and `control` corners, 20px tall: the words as a link, then a × button.
+- **Match chip:** Caption with a `hairline` border and `control` corners, 24px tall: the words as a link, then a × button.
 - A link is underlined in `hairline`, darker on hover, never rust.
 
 ### Loudness controls

@@ -73,6 +73,9 @@ function dotOf(track: Track) {
   }
 }
 
+// Each track's dot by its number, worked out once when the tracks change, not on each render.
+const dots = computed(() => new Map(split.tracks.map((track) => [track.number, dotOf(track)])))
+
 const lengths = computed(() => formatLengths(split.tracks.map((track) => track.lengthSeconds)))
 
 // After the DOM has the new mark; `nearest` leaves a row that is already visible where it is.
@@ -106,10 +109,16 @@ watch(
             >
               Name
             </th>
-            <th scope="col" class="sticky top-0 z-10 border-b border-hairline bg-surface py-1 pr-3">
+            <th
+              scope="col"
+              class="sticky top-0 z-10 w-28 border-b border-hairline bg-surface py-1 pr-3"
+            >
               Start
             </th>
-            <th scope="col" class="sticky top-0 z-10 border-b border-hairline bg-surface py-1 pr-2">
+            <th
+              scope="col"
+              class="sticky top-0 z-10 w-16 border-b border-hairline bg-surface py-1 pr-2"
+            >
               Length
             </th>
             <th scope="col" class="sticky top-0 z-10 w-7 border-b border-hairline bg-surface py-1">
@@ -126,9 +135,12 @@ watch(
             :class="[
               split.isTrackSelected(track) ? 'bg-land/50 font-semibold' : '',
               track.isLeftOut ? 'text-muted' : '',
-              // The selected split: a 2 px rust line on the top edge of the row whose track starts at it.
+              /*
+              The selected split: a 2 px rust line on the top edge of the row whose track starts at
+              it, painted as each cell's background image, so it casts no shadow and takes no height.
+              */
               startsAtSelectedSplit(track)
-                ? '[&>td]:shadow-[inset_0_2px_0_0_var(--color-split)]'
+                ? '[&>td]:bg-[linear-gradient(var(--color-split),var(--color-split))] [&>td]:bg-[length:100%_2px] [&>td]:bg-top [&>td]:bg-no-repeat'
                 : '',
             ]"
             @click="split.selectTrack(track)"
@@ -173,7 +185,7 @@ watch(
                   <li
                     v-for="match in track.matches"
                     :key="match.number"
-                    class="inline-flex h-5 items-center gap-0.5 rounded-control border border-hairline pl-1.5 text-xs font-normal text-ink"
+                    class="inline-flex h-6 items-center gap-0.5 rounded-control border border-hairline pl-1.5 text-xs font-normal text-ink"
                   >
                     <UiTooltip
                       :label="matchTooltip(match, split.tracks.length)"
@@ -192,7 +204,7 @@ watch(
                       size="xs"
                       variant="ghost"
                       :label="`Dismiss the match of track ${track.number} with track ${match.number}`"
-                      class="size-5"
+                      class="-my-px -mr-px"
                       @click.stop="split.dismissMatch(track, match)"
                     >
                       <X class="size-3 shrink-0" />
@@ -219,12 +231,15 @@ watch(
                 >
                   {{ formatHundredths(track.startSeconds) }}
                 </button>
-                <UiTooltip v-if="dotOf(track)" :label="dotOf(track)?.label ?? ''">
+                <UiTooltip
+                  v-if="dots.get(track.number)"
+                  :label="dots.get(track.number)?.label ?? ''"
+                >
                   <span
                     role="img"
-                    :aria-label="dotOf(track)?.label"
+                    :aria-label="dots.get(track.number)?.label"
                     class="size-2 shrink-0 rounded-full border-[1.5px] border-split"
-                    :class="dotOf(track)?.band === 'doubtful' ? 'bg-split' : 'bg-surface'"
+                    :class="dots.get(track.number)?.band === 'doubtful' ? 'bg-split' : 'bg-surface'"
                   ></span>
                 </UiTooltip>
               </span>

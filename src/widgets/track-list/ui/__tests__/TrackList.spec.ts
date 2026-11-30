@@ -679,6 +679,18 @@ describe('TrackList', () => {
   })
 
   describe('lengths', () => {
+    it('drops the hour from every length while all tracks are under an hour', () => {
+      const curve = new Float32Array(72_000).fill(-10)
+      curve.fill(-70, 400, 440)
+      useSplitStore().open(curve, { windowSeconds: 0.05, durationSeconds: 3600 })
+      useSplitStore().findSplits()
+
+      expect(rows(mount(TrackList))).toEqual([
+        ['1', '01', '0:00:00.00', '0:21'],
+        ['2', '02', '0:00:21.00', '59:39'],
+      ])
+    })
+
     it('keep the hour while a track is an hour or longer, and the start times keep theirs', () => {
       const curve = new Float32Array(100_000).fill(-10)
       curve.fill(-70, 400, 440)
@@ -941,7 +953,7 @@ describe('TrackList', () => {
 
   describe('the marked row', () => {
     it('is the row of the selected track, in the selected-row style', async () => {
-      const { split, wrapper } = mountWithTwoGaps()
+      const { wrapper } = mountWithTwoGaps()
 
       // Detection selects track 1, so its row is the marked one.
       expect(marked(wrapper)).toEqual(['true', undefined, undefined])
