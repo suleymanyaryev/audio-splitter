@@ -13,7 +13,7 @@
 - [x] DESIGN.md: the header band's theme control.
 - [x] Specs: `App.spec.ts`, where the header's theme control is tested, follows the menu. The Playwright `theme.spec.ts` chooses a theme through the menu.
 - [x] One CHANGELOG line. The Checkpoint tier passes.
-- [ ] If this is the last ticket to land, the Final tier runs before the pull request: `pnpm verify`, `pnpm lint`, `pnpm knip`, `pnpm depcruise` and `pnpm test:e2e`. If another ticket lands last, it runs them instead.
+- [x] If this is the last ticket to land, the Final tier runs before the pull request: `pnpm verify`, `pnpm lint`, `pnpm knip`, `pnpm depcruise` and `pnpm test:e2e`. If another ticket lands last, it runs them instead. Final tier passes: run on 3f5ae31, after the code review and its four fix commits; verify 2685 tests, e2e 23 tests.
 
 ## Comments
 
@@ -25,3 +25,4 @@
 - Specs: `UiMenu.spec.ts` covers the choice items, choosing one, and the inverse trigger. `App.spec.ts`'s "the theme button" block covers the name on both screens, the menu's three choices with the current one checked, choosing Dark (stored, renamed, checked on reopening), the saved choice, and the icon following the OS on System (a dark OS stood in for jsdom's missing `matchMedia`). `e2e/theme.spec.ts` chooses through the button and its menu and reads the choice from the button's name and the checked item.
 - DESIGN.md: the header band's theme button, the menu's choice item; to stay within the word budget, three sentences elsewhere were shortened (the focus note's list, the menu's "no shadow" already covered by the Flat Sleeve Rule, the inverse button's ring detail already in the Ink Focus Rule and the code, the contrast note's wording).
 - README.md, docs/architecture.md, GLOSSARY.md, AGENTS.md and the skills: unchanged, as nothing they hold changed.
+- Code review (Standards and Spec) ran on `3ad1aeb...e5e97ff`. Its findings went into four fix commits: the DESIGN.md rules in the track list and player bar, the reasons on Add split and Add pending split, the settings-disclosure store with the duplicate line moved to the page, and the stale docs. Left as follow-ups: `SpectrogramReadout.vue`'s older `tabular-nums`, `UiSegmentedControl`'s `icon` option (now without a caller), and whether the header band's 32 px padding should match the 24 px page margins.
