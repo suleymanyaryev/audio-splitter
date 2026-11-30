@@ -6,7 +6,7 @@ import { useSplitStore, type Track } from '@/entities/split/model/split.ts'
 import { releaseFocus } from '@/shared/lib/keyboard/release-focus.ts'
 import { formatDuration } from '@/shared/lib/time/format-duration.ts'
 import { formatHundredths } from '@/shared/lib/time/format-hundredths.ts'
-import { layoutTrackBlocks, SPLIT_ITEM_PX, STRIP_HEIGHT_PX } from '../lib/layout-track-blocks.ts'
+import { layoutTrackBlocks, SPLIT_ITEM_PX } from '../lib/layout-track-blocks.ts'
 
 /*
 The tracks as proportional blocks on a 28 px land ground, one per track, with their label, and a
@@ -85,12 +85,7 @@ const blocks = computed(() => {
 </script>
 
 <template>
-  <ol
-    ref="strip"
-    aria-label="Tracks"
-    class="flex rounded-control bg-land"
-    :style="{ height: `${STRIP_HEIGHT_PX}px` }"
-  >
+  <ol ref="strip" aria-label="Tracks" class="flex h-7 rounded-control bg-land">
     <template v-for="block in blocks" :key="block.track.number">
       <li
         v-if="block.splitItem !== null"

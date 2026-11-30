@@ -31,6 +31,12 @@ async function openMenu(wrapper: ReturnType<typeof mountMenu>) {
   await flushPromises()
 }
 
+// Reka puts the focus back a task after the menu has gone.
+async function closed() {
+  await flushPromises()
+  await new Promise((resolve) => setTimeout(resolve, 0))
+}
+
 describe('UiMenu', () => {
   it('is a button named by its label that says it opens a menu, closed to start', () => {
     const wrapper = mountMenu([{ label: 'Find duplicates', select: () => {} }])
@@ -77,6 +83,31 @@ describe('UiMenu', () => {
 
     expect(select).toHaveBeenCalledOnce()
     expect(menu()).toBeNull()
+  })
+
+  it('leaves the focus nowhere when a menu opened with a mouse press closes', async () => {
+    const wrapper = mountMenu([{ label: 'Find duplicates', select: () => {} }])
+    const button = wrapper.get('button')
+    await button.trigger('pointerdown')
+    await button.trigger('click')
+    await flushPromises()
+
+    findDuplicatesItem().dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    await closed()
+
+    expect(menu()).toBeNull()
+    expect(document.activeElement).not.toBe(button.element)
+  })
+
+  it('puts the focus back on its button when a menu opened with a key closes', async () => {
+    const wrapper = mountMenu([{ label: 'Find duplicates', select: () => {} }])
+    await openMenu(wrapper)
+
+    findDuplicatesItem().dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    await closed()
+
+    expect(menu()).toBeNull()
+    expect(document.activeElement).toBe(wrapper.get('button').element)
   })
 
   it('marks a disabled item and does not run it', async () => {

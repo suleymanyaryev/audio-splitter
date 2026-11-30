@@ -120,7 +120,7 @@ const menuItems = computed<UiMenuEntry[]>(() => [
         <UiButton
           size="sm"
           :aria-expanded="disclosure.isUnfolded"
-          :aria-controls="settingsId"
+          :aria-controls="disclosure.isUnfolded ? settingsId : undefined"
           @click="disclosure.toggle()"
         >
           {{ summary }}

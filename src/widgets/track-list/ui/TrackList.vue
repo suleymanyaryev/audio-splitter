@@ -149,7 +149,6 @@ watch(
               <UiCheckbox
                 :model-value="!track.isLeftOut"
                 :label="`Include track ${track.number}`"
-                hide-label
                 class="align-middle"
                 @update:model-value="split.toggleLeftOut(track.startSplit?.id ?? null)"
                 @click.stop
@@ -166,8 +165,9 @@ watch(
               </button>
             </td>
             <td class="max-w-0 border-b border-hairline pr-3">
+              <!-- The name keeps room to be read; past that, the match chips cut their words short. -->
               <div class="flex items-center gap-1">
-                <div class="min-w-0 flex-1">
+                <div class="min-w-24 flex-1">
                   <TrackNameField
                     :name="track.name"
                     :is-own="track.ownName !== null"
@@ -180,12 +180,12 @@ watch(
                 <ul
                   v-if="track.matches.length > 0"
                   :aria-label="`Matches of track ${track.number}`"
-                  class="flex shrink-0 items-center gap-1"
+                  class="flex min-w-0 items-center gap-1"
                 >
                   <li
                     v-for="match in track.matches"
                     :key="match.number"
-                    class="inline-flex h-6 items-center gap-0.5 rounded-control border border-hairline pl-1.5 text-xs font-normal text-ink"
+                    class="inline-flex h-6 min-w-0 items-center gap-0.5 rounded-control border border-hairline pl-1.5 text-xs font-normal text-ink"
                   >
                     <UiTooltip
                       :label="matchTooltip(match, split.tracks.length)"
@@ -193,7 +193,7 @@ watch(
                     >
                       <button
                         type="button"
-                        class="cursor-pointer whitespace-nowrap underline decoration-hairline underline-offset-2 hover:decoration-current focus-visible:focus-ring"
+                        class="min-w-0 cursor-pointer truncate underline decoration-hairline underline-offset-2 hover:decoration-current focus-visible:focus-ring"
                         @click.stop="selectMatched(match)"
                         @mousedown="releaseFocus"
                       >
@@ -204,7 +204,7 @@ watch(
                       size="xs"
                       variant="ghost"
                       :label="`Dismiss the match of track ${track.number} with track ${match.number}`"
-                      class="-my-px -mr-px"
+                      class="-my-px -mr-px shrink-0"
                       @click.stop="split.dismissMatch(track, match)"
                     >
                       <X class="size-3 shrink-0" />

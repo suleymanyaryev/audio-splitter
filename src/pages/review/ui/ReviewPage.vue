@@ -52,42 +52,25 @@ import TrackStrip from '@/widgets/track-strip/ui/TrackStrip.vue'
 import { formatDuplicateResult } from '../lib/format-duplicate-result.ts'
 
 /*
-The review screen: each panel at its fixed canvas height, with the controls it holds. Every panel
-is filled. The Whole file panel stacks the whole-file view, the track strip and the loudness controls
-and curve over one time axis, the curve's. Its title row says how many tracks there are and how many
-the export writes, beside "Export to folder…", which starts the export, whose overlay
-(`ExportDialog`) locks the page while it runs. The zoom panel shows the zoom view, the Track view of the selected track or, once the user
-has dragged out a range, the Range view, as the split store's `view` says, and its
+The review screen: each panel at its fixed canvas height, with the controls it holds. The Whole
+file panel stacks the whole-file view, the track strip and the loudness controls and curve over one
+time axis, the curve's; its "Export to folder…" starts the export, whose overlay (`ExportDialog`)
+locks the page while it runs. The zoom panel shows the view the split store's `view` names, and its
 `Split | Track | Range` control is that view, each segment disabled while it has nothing to show.
-The zoom panel follows DESIGN.md's Title-Row Rule: its title row holds the view control and the
-editing actions of the view on show, a button that cannot apply there is left out, and one that is
-blocked stays, disabled, its tooltip saying why. The icon buttons' tooltips name them and their keys.
-The Split view has "Add split" (at the window's centre) and "Delete split" (the selected split, as
-Delete does on its handle; disabled with none selected). The Track view adds no split but has the
-pending splits' buttons: "Add pending split" (at the mark, enabled while there is room and none is
-selected), "Apply (N)" (only while there are pending splits: turns them all into splits and shows
-the Split view on the first; in words, so the count shows), "Delete pending split" (only while one
-is selected) and "Remove track" (track removal on the selected track, off while it is the only one).
-The Range view has "Add split" at the mark.
-
-The player bar under the view holds the playing. On the left, "Back to audition start", "Back to
-track start" or "Back to range start" (the playhead to the start of what is on show, off while
-nothing is), the play button, the panel's one primary ("Play across split" in the Split view, "Play"
-in the others; "Stop" while a clip is decoded and "Pause" while it plays), and the playhead's time
-over the length of what is on show. On the right, the play speed control (a button that shows the
-speed and resets it, and a slider), the volume control (a mute button and a slider), then, past a
-divider, "Export track…" or "Export range…", absent in the Split view and off while the track has
-pending splits, its tooltip saying why. The line that says where a single export went is under it.
+Its title row follows DESIGN.md's Title-Row Rule: the view control and the editing actions of the
+view on show, a button that cannot apply there left out, and one that is blocked kept, disabled,
+its tooltip saying why. The player bar under the view holds the playing and, outside the Split
+view, the single export, with the line that says where it went.
 
 The split store holds back an action that would discard pending splits as its one open question,
 and this page shows it: "Discard N pending splits?" with Apply first, Discard and Cancel, the
 store's answers. Apply first comes first, so it takes the focus, and Escape cancels.
 
 The page mounts only once the source file is ready (src/app/App.vue), which is when the split store
-opens the file in its loudness curve and spectrogram, once, as one track with its gaps shown, and gets the track name prefix the file starts with:
-its name without the extension and a "-", or none when nothing is left of the name. The split store
-cannot import the source-file store. "New file" unmounts the page, so a new file mounts it again and
-gets its own prefix.
+opens the file in its loudness curve and spectrogram, once, as one track with its gaps shown, and
+gets the track name prefix the file starts with: its name without the extension and a "-", or none
+when nothing is left of the name. The split store cannot import the source-file store. "New file"
+unmounts the page, so a new file mounts it again and gets its own prefix.
 */
 const sourceFile = useSourceFileStore()
 const split = useSplitStore()
@@ -153,9 +136,10 @@ function confirmSingleExport(name: string) {
 }
 
 /*
-The line that says where a single export went stays until the user's next press in the view or
-a key it acts on, a view switch, a selection change or a new range. The Split view has no such line. One getter
-each: a getter returning an array is a new array every time, so it would fire on any change at all.
+The line that says where a single export went stays until the user's next press in the view or a
+key it acts on, a view switch, a selection change or a new range. The Split view has no such line.
+One getter each: a getter returning an array is a new array every time, so it would fire on any
+change at all.
 */
 watch(
   [
@@ -174,7 +158,7 @@ const hasPendingInTrackView = computed(
   () => split.view === 'track' && split.pendingSplits.length > 0,
 )
 const isExporting = computed(() => exporter.isRunning || singleExport.isRunning)
-// The Whole file panel's count beside Export to folder…: how many tracks there are, and how many it writes.
+// Beside Export to folder…: how many tracks there are, and how many the export writes.
 const trackCountLine = computed(() => {
   const count = split.tracks.length
   return `${count} ${count === 1 ? 'track' : 'tracks'} · ${split.exportTrackCount} included`

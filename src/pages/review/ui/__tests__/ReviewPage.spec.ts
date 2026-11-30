@@ -431,10 +431,7 @@ const markedSplit = (wrapper: ReturnType<typeof mount>) =>
 
 // The track list's include checkbox of a track, by its place in the file.
 function includeBox(wrapper: ReturnType<typeof mount>, trackNumber: number) {
-  const label = wrapper
-    .findAll('span[id]')
-    .find((span) => span.text() === `Include track ${trackNumber}`)
-  return wrapper.get(`[role="checkbox"][aria-labelledby="${label?.attributes('id')}"]`)
+  return wrapper.get(`[role="checkbox"][aria-label="Include track ${trackNumber}"]`)
 }
 
 const question = () => document.querySelector('[role="alertdialog"]')
@@ -2802,7 +2799,7 @@ describe('ReviewPage', () => {
         const split = useSplitStore()
         const player = usePlayerStore()
         // The sliders are on show once the loudness settings are unfolded.
-        await wrapper.get('button[aria-expanded="false"][aria-controls]').trigger('click')
+        await wrapper.get('button[aria-expanded="false"]:not([aria-haspopup])').trigger('click')
 
         await dragSlider(wrapper.get('[role="slider"][aria-label="Silence threshold"]').element)
         // The drag may have found other splits, so the track is the one the drag left selected.

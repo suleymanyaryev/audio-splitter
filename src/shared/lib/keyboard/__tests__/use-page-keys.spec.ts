@@ -121,6 +121,28 @@ describe('usePageKeys', () => {
     expect(handler).not.toHaveBeenCalled()
   })
 
+  it.each([' ', 'Enter', 'Escape', 'Home', 'Delete', 'ArrowDown', 'a'])(
+    'leaves %s to an open menu the focus is in',
+    (key) => {
+      const handler = vi.fn(() => true)
+      mountListener(handler)
+      const menu = document.createElement('div')
+      menu.setAttribute('role', 'menu')
+      const item = document.createElement('div')
+      item.setAttribute('role', 'menuitem')
+      item.tabIndex = -1
+      menu.append(item)
+      document.body.append(menu)
+      item.focus()
+
+      const event = press(document, key)
+      menu.remove()
+
+      expect(handler).not.toHaveBeenCalled()
+      expect(event.defaultPrevented).toBe(false)
+    },
+  )
+
   describe('a control the user reached with Tab', () => {
     it.each([' ', 'Enter'])('keeps %s on a focused button, and passes the arrows', (key) => {
       const handler = vi.fn(() => true)

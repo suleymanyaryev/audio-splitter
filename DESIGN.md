@@ -379,7 +379,7 @@ A crowded title row uses icon buttons; a button keeps its words where the action
 
 ### Checkbox
 
-`UiCheckbox`: a 16px box with `control` corners, an `edge` border on `surface` (ink on hover) and an ink check; the focus ring; 40% when disabled. Its `label` is shown 8px to its right, or kept for screen readers alone (`hideLabel`) in a table row.
+`UiCheckbox`: a 16px box with `control` corners, an `edge` border on `surface` (ink on hover) and an ink check; the focus ring; 40% when disabled. Its `label` is its accessible name alone: it sits in a table row, whose other cells say what it is for.
 
 ### Tooltip
 

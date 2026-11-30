@@ -84,12 +84,6 @@ describe('TrackStrip', () => {
     vi.restoreAllMocks()
   })
 
-  it('is a 28 px strip', async () => {
-    const { wrapper } = await mountWithTwoGaps()
-
-    expect(wrapper.get('ol').attributes('style')).toContain('height: 28px')
-  })
-
   it('draws one block per track, wide in proportion to its length, with its name and no length', async () => {
     useSplitStore().open(curveWithTwoGaps(), { windowSeconds: 0.05, durationSeconds: 100 })
     useSplitStore().findSplits()

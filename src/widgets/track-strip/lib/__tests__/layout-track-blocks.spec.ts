@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 
-import { layoutTrackBlocks, SPLIT_ITEM_PX, STRIP_HEIGHT_PX } from '../layout-track-blocks.ts'
+import { layoutTrackBlocks, SPLIT_ITEM_PX } from '../layout-track-blocks.ts'
 
 function widthsOf(lengths: number[], stripWidth: number) {
   return layoutTrackBlocks(lengths, stripWidth).map((block) => block.widthPx)
@@ -17,10 +17,6 @@ describe('layoutTrackBlocks', () => {
 
   it('makes the split items 8 px wide', () => {
     expect(SPLIT_ITEM_PX).toBe(8)
-  })
-
-  it('makes the strip 28 px tall', () => {
-    expect(STRIP_HEIGHT_PX).toBe(28)
   })
 
   it('splits what the 8 px split items leave in proportion to the lengths', () => {

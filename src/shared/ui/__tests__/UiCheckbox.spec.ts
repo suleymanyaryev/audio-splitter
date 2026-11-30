@@ -10,8 +10,9 @@ describe('UiCheckbox', () => {
     const wrapper = mount(UiCheckbox, { props: { modelValue: true, label: 'Include track 2' } })
 
     const box = wrapper.get('[role="checkbox"]')
+    expect(box.attributes('aria-label')).toBe('Include track 2')
     expect(box.attributes('aria-checked')).toBe('true')
-    expect(wrapper.text()).toContain('Include track 2')
+    expect(wrapper.text()).toBe('')
   })
 
   it('reads unchecked when its model is false', () => {
@@ -28,17 +29,13 @@ describe('UiCheckbox', () => {
     expect(wrapper.emitted('update:modelValue')).toEqual([[false]])
   })
 
-  it('keeps an accessible-only label out of sight but in its name', () => {
+  it('puts the caller’s class on the box itself', () => {
     const wrapper = mount(UiCheckbox, {
-      props: { modelValue: true, label: 'Include track 2', hideLabel: true },
+      props: { modelValue: true, label: 'Include track 2' },
+      attrs: { class: 'align-middle' },
     })
 
-    const box = wrapper.get('[role="checkbox"]')
-    const labelId = box.attributes('aria-labelledby')
-    expect(labelId).toBeDefined()
-    const label = wrapper.get(`#${labelId}`)
-    expect(label.text()).toBe('Include track 2')
-    expect(label.classes()).toContain('sr-only')
+    expect(wrapper.get('[role="checkbox"]').classes()).toContain('align-middle')
   })
 
   it('takes Tab focus with the focus ring', () => {

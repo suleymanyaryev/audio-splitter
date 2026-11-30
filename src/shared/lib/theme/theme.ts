@@ -89,7 +89,7 @@ export function startTheme(): () => void {
   }
 }
 
-// What the header's theme button and its menu, and the canvases, read. The state is read-only; `setThemeChoice` changes it.
+// What the header's theme menu and the canvases read. The state is read-only; `setThemeChoice` changes it.
 export function useTheme() {
   return {
     themeChoice: readonly(themeChoice),

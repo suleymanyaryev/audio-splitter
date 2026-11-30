@@ -10,7 +10,7 @@ import {
 import type { FoundMatch } from '@/entities/split/lib/find-matches.ts'
 import { useSplitStore } from '@/entities/split/model/split.ts'
 import { SPECTRUM_BAND_COUNT } from '@/shared/lib/audio/spectrogram-builder.ts'
-import { SETTINGS_UNFOLDED_STORAGE_KEY } from '../../api/saved-settings-unfolded.ts'
+import { SETTINGS_UNFOLDED_STORAGE_KEY } from '../../config/settings-unfolded.ts'
 import LoudnessSettings from '../LoudnessSettings.vue'
 
 /*
@@ -170,8 +170,7 @@ const option = (wrapper: ReturnType<typeof mount>, name: 'Off' | 'On') => {
 
 describe('LoudnessSettings', () => {
   beforeEach(() => {
-    // The default settings and the unfolded state are kept in localStorage, which a spec must not
-    // inherit from another.
+    // The defaults and the unfolded state live in localStorage; no spec inherits another's.
     localStorage.clear()
     setActivePinia(createPinia())
     useSplitStore().open(curveWithOneGap(), { windowSeconds: 0.05, durationSeconds: 20 })
@@ -211,7 +210,8 @@ describe('LoudnessSettings', () => {
       const summary = summaryButton(wrapper)
       expect(summary.attributes('aria-expanded')).toBe('false')
       expect(wrapper.find('[aria-label="Silence threshold"]').exists()).toBe(false)
-      expect(wrapper.find(`#${summary.attributes('aria-controls')}`).exists()).toBe(false)
+      // Folded, the settings are off the page, so the button names nothing it controls.
+      expect(summary.attributes('aria-controls')).toBeUndefined()
     })
 
     it('unfolds the settings it controls, in order, and folds them again', async () => {

@@ -38,11 +38,11 @@ const canvas = useTemplateRef('canvas')
 
 /*
 Dragging the contrast threshold line is the slider's move: it changes what Find splits would add and
-nothing else. The line is on while contrast is. It shares no canvas with the loudness curve's lines,
-so there is no other line to win where the pointer is.
+nothing else. It shares no canvas with the loudness curve's lines, so there is no other line to win
+where the pointer is.
 */
 const thresholdDrag = useThresholdDrag({
-  threshold: () => (split.contrastOn ? split.contrastThreshold : null),
+  threshold: () => split.contrastThreshold,
   set: split.setContrastThreshold,
   lineY: contrastY,
   valueAt: contrastThresholdFromPointer,
@@ -133,22 +133,19 @@ function draw() {
     split.selectedSplitIndex,
   )
 
-  // The marks and the threshold are for contrast while it is on; the curve is always there.
-  if (split.contrastOn) {
-    const peaks = split.proposedSplits.filter((proposal) => proposal.kind === 'contrast')
-    drawDiamondMarks(
-      context,
-      style,
-      contrastMarks(
-        peaks.map((peak) => peak.seconds),
-        duration,
-        columns,
-        width,
-        height,
-      ),
-    )
-    drawThreshold(context, style, width, height)
-  }
+  const peaks = split.proposedSplits.filter((proposal) => proposal.kind === 'contrast')
+  drawDiamondMarks(
+    context,
+    style,
+    contrastMarks(
+      peaks.map((peak) => peak.seconds),
+      duration,
+      columns,
+      width,
+      height,
+    ),
+  )
+  drawThreshold(context, style, width, height)
 
   context.font = CANVAS_FONT
   context.textBaseline = 'middle'
@@ -167,7 +164,6 @@ watch(
     split.gaps,
     split.splits.map((point) => point.seconds),
     split.selectedSplit?.id,
-    split.contrastOn,
     split.contrastThreshold,
     split.proposedSplits,
   ],

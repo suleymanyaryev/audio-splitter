@@ -51,10 +51,7 @@ const trackRows = (wrapper: ReturnType<typeof mount>) => wrapper.findAll('tbody 
 
 // The include checkbox of a track, by its place in the file.
 function includeBox(wrapper: ReturnType<typeof mount>, trackNumber: number) {
-  const label = wrapper
-    .findAll('span[id]')
-    .find((span) => span.text() === `Include track ${trackNumber}`)
-  return wrapper.get(`[role="checkbox"][aria-labelledby="${label?.attributes('id')}"]`)
+  return wrapper.get(`[role="checkbox"][aria-label="Include track ${trackNumber}"]`)
 }
 
 // The confidence dots on the start times after the first, in order: null where there is none.

@@ -21,6 +21,7 @@ export type UiMenuEntry = UiMenuItem | 'separator'
 </script>
 
 <script setup lang="ts">
+import { ref } from 'vue'
 import {
   DropdownMenuContent,
   DropdownMenuItem,
@@ -38,13 +39,24 @@ const { size = 'sm', variant = 'secondary' } = defineProps<{
   // The button's accessible name and tooltip ("More actions").
   label: string
   items: UiMenuEntry[]
-  size?: 'xs' | 'sm' | 'md'
+  size?: 'sm' | 'md'
   // `inverse` is only for the header band; the menu itself keeps the page's colours.
-  variant?: 'secondary' | 'ghost' | 'inverse'
+  variant?: 'secondary' | 'inverse'
 }>()
 
 // The button's one icon.
 defineSlots<{ default: () => unknown }>()
+
+/*
+Reka puts the focus back on the button when the menu closes. That is right for a menu opened with
+a key, but a menu opened with a mouse press leaves the focus nowhere, as any other button does
+(DESIGN.md, Focus), so the next key goes to the view on show.
+*/
+const isOpenedByPointer = ref(false)
+
+function onCloseAutoFocus(event: Event) {
+  if (isOpenedByPointer.value) event.preventDefault()
+}
 
 // Reka's own radio item needs a radio group around it; a choice here is an item with the radio role.
 function choiceAttributes({ checked }: UiMenuItem) {
@@ -60,7 +72,11 @@ const ITEM_CLASSES = {
 <template>
   <!-- Not modal: the page keeps scrolling and the rest of it stays pressable, like a tooltip. -->
   <DropdownMenuRoot :modal="false">
-    <DropdownMenuTrigger as-child>
+    <DropdownMenuTrigger
+      as-child
+      @pointerdown="isOpenedByPointer = true"
+      @keydown="isOpenedByPointer = false"
+    >
       <UiIconButton :label="label" :size="size" :variant="variant">
         <slot />
       </UiIconButton>
@@ -71,6 +87,7 @@ const ITEM_CLASSES = {
         align="end"
         :side-offset="4"
         class="z-40 min-w-48 rounded-panel border border-edge bg-surface p-1"
+        @close-auto-focus="onCloseAutoFocus"
       >
         <template v-for="(entry, index) in items" :key="index">
           <DropdownMenuSeparator v-if="entry === 'separator'" class="my-1 h-px bg-hairline" />
