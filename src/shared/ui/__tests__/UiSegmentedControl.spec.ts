@@ -20,9 +20,9 @@ const OPTIONS: Option[] = [
   { value: 'range', label: 'Range' },
 ]
 
-function mountControl(modelValue: string, options = OPTIONS, variant?: 'inverse') {
+function mountControl(modelValue: string, options = OPTIONS) {
   return mount(UiSegmentedControl, {
-    props: { label: 'Panel view', options, modelValue, variant },
+    props: { label: 'Panel view', options, modelValue },
   })
 }
 
@@ -116,26 +116,6 @@ describe('UiSegmentedControl', () => {
       // The group's own key handling took the arrow, so the page does not.
       expect(arrow.defaultPrevented).toBe(true)
       wrapper.unmount()
-    })
-  })
-
-  describe('inverse variant', () => {
-    it('takes the header band classes instead of the panel ones', () => {
-      const plain = mountControl('split')
-      const inverse = mountControl('split', OPTIONS, 'inverse')
-
-      expect(plain.get('[role="radiogroup"]').classes()).toContain('bg-surface')
-      expect(inverse.get('[role="radiogroup"]').classes()).toContain('border-band-edge')
-      expect(inverse.get('[role="radiogroup"]').classes()).not.toContain('bg-surface')
-      expect(radio(inverse, 'Split').classes()).toContain('text-on-band')
-      expect(radio(inverse, 'Split').classes()).not.toContain('text-ink')
-    })
-
-    it('spells its focus ring out in the band ink', () => {
-      const option = radio(mountControl('split', OPTIONS, 'inverse'), 'Split')
-
-      expect(option.classes()).toContain('focus-visible:outline-on-band')
-      expect(option.classes()).not.toContain('focus-visible:focus-ring')
     })
   })
 

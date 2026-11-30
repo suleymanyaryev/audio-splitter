@@ -344,7 +344,7 @@ Every kit component lives in `src/shared/ui/` as `Ui<Name>.vue`: a Reka UI 2 pri
 
 **Motion.** `tint-transition` (colour, background and border, 120 ms ease-out, none under `prefers-reduced-motion`) on controls, table rows and the strip's blocks and split items. The focus ring appears at once. Nothing else animates.
 
-**Icons.** `lucide-vue-next`, 16 px, stroke 2, round caps and joins, `currentColor`; Play, Pause and Square are filled. The set: Play, Pause, Square (stop), SkipBack (back to the start), Plus (add split), Trash2 (delete split), Merge (remove track), Eye and EyeOff (leave out, bring back), X (dismiss), Volume2 and VolumeX (mute, unmute), Download (export to folder), FileDown (single export), BookmarkPlus, Check and BookmarkMinus (add, apply, delete a pending split), CircleQuestionMark (shortcuts), Monitor, Sun and Moon (the theme), Ellipsis (a menu), ChevronDown and ChevronUp (unfold, fold), ScanSearch (find duplicates), Eraser (clear all splits). Two actions that could be confused never share an icon. Unicode glyphs are never icons; the middle dot and the minus sign are text.
+**Icons.** `lucide-vue-next`, 16 px, stroke 2, round caps and joins, `currentColor`; Play, Pause and Square are filled. The set: Play, Pause, Square (stop), SkipBack (back to the start), Plus (add split), Trash2 (delete split, in the title row and a track's row), Merge (remove track), X (dismiss), Volume2 and VolumeX (mute, unmute), Download (export to folder), FileDown (single export), BookmarkPlus, Check and BookmarkMinus (add, apply, delete a pending split; Check is also the tick of a checkbox and of a menu's chosen item), CircleQuestionMark (shortcuts), Monitor, Sun and Moon (the theme), Ellipsis (a menu), ChevronDown and ChevronUp (unfold, fold), ScanSearch (find duplicates), Eraser (clear all splits). Two actions that could be confused never share an icon. Unicode glyphs are never icons; the middle dot and the minus sign are text.
 
 ### Buttons
 
@@ -414,7 +414,6 @@ A crowded title row uses icon buttons; a button keeps its words where the action
 - 32px tall, `edge` border on `surface`, 2px inner padding; options in Label with 12px side padding.
 - **Chosen:** an ink border and a 50% land tint, never a slate fill, so the panel's primary stays its one filled control.
 - **Icon option:** an `icon` alone with 8px side padding, its label the tooltip and accessible name.
-- **Inverse:** for the header band: a `band-edge` border, `on-band` text and `on-band` tints (15% hover, 20% chosen with an `on-band` border, 30% pressed), and the inverse button's ring.
 
 ### Panel
 
