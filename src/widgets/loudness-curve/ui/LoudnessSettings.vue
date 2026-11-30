@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, useId, watch } from 'vue'
+import { computed, ref, useId } from 'vue'
 import { ChevronDown, ChevronUp, Ellipsis, Eraser, ScanSearch } from 'lucide-vue-next'
 
 import {
@@ -32,14 +32,14 @@ import {
   formatSettingSeconds,
 } from '../lib/format-readout.ts'
 import { formatSettingsSummary } from '../lib/format-settings-summary.ts'
-import { wereSettingsUnfolded, saveSettingsUnfolded } from '../api/saved-settings-unfolded.ts'
+import { useSettingsDisclosureStore } from '../model/settings-disclosure.ts'
 import ClearSplitsDialog from './ClearSplitsDialog.vue'
 
 /*
 The Loudness row and the settings it unfolds. The row holds a summary of the settings, which is the
 button that unfolds them, "Find splits" and a ⋯ menu. Unfolded, the settings sit under the row, so
-the curve below stays in sight while they move. Whether they are unfolded is a per-viewer convenience
-kept in browser storage, not part of the file or an edit.
+the curve below stays in sight while they move. Whether they are unfolded is kept between visits, in
+its own store.
 The threshold covers the curve's drawn range, −60 to 0 dB, in tenths; the minimum gap length runs
 from a few windows to a long pause; the depth, from 3 to 30 dB, is how far under its surroundings a
 dip must fall. Contrast, which starts off, adds a third detector for crossfaded files: an Off | On
@@ -57,8 +57,7 @@ const split = useSplitStore()
 const asking = ref(false)
 const settingsId = useId()
 
-const isUnfolded = ref(wereSettingsUnfolded())
-watch(isUnfolded, saveSettingsUnfolded)
+const disclosure = useSettingsDisclosureStore()
 
 const summary = computed(() =>
   formatSettingsSummary({
@@ -117,15 +116,15 @@ const menuItems = computed<UiMenuEntry[]>(() => [
 <template>
   <div>
     <div class="flex items-center gap-2">
-      <UiTooltip :label="isUnfolded ? 'Hide the settings' : 'Show the settings'">
+      <UiTooltip :label="disclosure.isUnfolded ? 'Hide the settings' : 'Show the settings'">
         <UiButton
           size="sm"
-          :aria-expanded="isUnfolded"
+          :aria-expanded="disclosure.isUnfolded"
           :aria-controls="settingsId"
-          @click="isUnfolded = !isUnfolded"
+          @click="disclosure.toggle()"
         >
           {{ summary }}
-          <ChevronUp v-if="isUnfolded" class="size-4 shrink-0" />
+          <ChevronUp v-if="disclosure.isUnfolded" class="size-4 shrink-0" />
           <ChevronDown v-else class="size-4 shrink-0" />
         </UiButton>
       </UiTooltip>
@@ -145,7 +144,7 @@ const menuItems = computed<UiMenuEntry[]>(() => [
       </div>
     </div>
     <div
-      v-if="isUnfolded"
+      v-if="disclosure.isUnfolded"
       :id="settingsId"
       class="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-hairline pt-3"
     >

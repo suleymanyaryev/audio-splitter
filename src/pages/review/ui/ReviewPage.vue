@@ -26,7 +26,6 @@ import UiIconButton from '@/shared/ui/UiIconButton.vue'
 import UiPanel from '@/shared/ui/UiPanel.vue'
 import UiSegmentedControl from '@/shared/ui/UiSegmentedControl.vue'
 import LoudnessCurve from '@/widgets/loudness-curve/ui/LoudnessCurve.vue'
-import { formatDuplicateResult } from '@/widgets/loudness-curve/lib/format-readout.ts'
 import LoudnessSettings from '@/widgets/loudness-curve/ui/LoudnessSettings.vue'
 import SourceWaveform from '@/widgets/source-waveform/ui/SourceWaveform.vue'
 import { rangeTitle } from '@/widgets/split-zoom/lib/range-title.ts'
@@ -50,6 +49,7 @@ import { useExportTracksStore } from '@/widgets/track-strip/model/export-tracks.
 import ExportDialog from '@/widgets/track-strip/ui/ExportDialog.vue'
 import SingleExportDialog from '@/widgets/track-strip/ui/SingleExportDialog.vue'
 import TrackStrip from '@/widgets/track-strip/ui/TrackStrip.vue'
+import { formatDuplicateResult } from '../lib/format-duplicate-result.ts'
 
 /*
 The review screen: each panel at its fixed canvas height, with the controls it holds. Every panel

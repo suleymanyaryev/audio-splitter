@@ -247,6 +247,9 @@ describe('LoudnessSettings', () => {
       await summaryButton(first).trigger('click')
       first.unmount()
 
+      // A new visit: a fresh store, which reads what the last one saved.
+      setActivePinia(createPinia())
+      useSplitStore().open(curveWithOneGap(), { windowSeconds: 0.05, durationSeconds: 20 })
       const second = mount(LoudnessSettings)
       expect(summaryButton(second).attributes('aria-expanded')).toBe('true')
       expect(second.find('[aria-label="Silence threshold"]').exists()).toBe(true)
@@ -254,6 +257,8 @@ describe('LoudnessSettings', () => {
       await summaryButton(second).trigger('click')
       second.unmount()
 
+      setActivePinia(createPinia())
+      useSplitStore().open(curveWithOneGap(), { windowSeconds: 0.05, durationSeconds: 20 })
       expect(summaryButton(mount(LoudnessSettings)).attributes('aria-expanded')).toBe('false')
     })
 
