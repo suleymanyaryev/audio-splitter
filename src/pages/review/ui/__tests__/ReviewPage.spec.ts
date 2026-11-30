@@ -148,6 +148,19 @@ async function tooltipOf(button: { trigger: (event: string) => Promise<void> }) 
   return text
 }
 
+// The tooltip of a disabled button, which takes no focus event from the test tools: it goes direct.
+async function disabledTooltipOf(
+  wrapper: ReturnType<typeof mount>,
+  button: ReturnType<ReturnType<typeof mount>['get']>,
+) {
+  button.element.dispatchEvent(new FocusEvent('focus'))
+  await wrapper.vm.$nextTick()
+  const text = document.querySelector('[role="tooltip"]')?.textContent
+  button.element.dispatchEvent(new FocusEvent('blur'))
+  await wrapper.vm.$nextTick()
+  return text
+}
+
 // The buttons of the zoom panel's title row: those with a label and no text.
 function iconButtons(wrapper: ReturnType<typeof mount>) {
   return wrapper.findAll('button[aria-label]').filter((button) => button.text() === '')
@@ -791,6 +804,29 @@ describe('ReviewPage', () => {
       button.element.dispatchEvent(new FocusEvent('focus'))
       await wrapper.vm.$nextTick()
       expect(document.querySelector('[role="tooltip"]')?.textContent).toBe('Select a split first')
+    })
+
+    it('keep Add split in the Split view while the window is centred on a split, disabled, its reason as its tooltip', async () => {
+      const wrapper = await mountPageOnSplit()
+
+      expect(addSplitButton(wrapper).attributes('disabled')).toBeDefined()
+      expect(await disabledTooltipOf(wrapper, addSplitButton(wrapper))).toBe(
+        'The view is centred within 1 s of a split or an end of the file',
+      )
+    })
+
+    it('keep Add split in the Range view with no room at the mark, disabled, its reason as its tooltip', async () => {
+      const wrapper = await mountPageWithRange()
+      const reason = 'Click the range 1 s clear of every split and both ends of the file'
+      expect(await disabledTooltipOf(wrapper, addSplitButton(wrapper))).toBe(reason)
+
+      // The split at 21 s is 0.5 s from the mark.
+      useSplitStore().setRange(15, 30)
+      useSplitStore().placeMark(20.5)
+      await wrapper.vm.$nextTick()
+
+      expect(addSplitButton(wrapper).attributes('disabled')).toBeDefined()
+      expect(await disabledTooltipOf(wrapper, addSplitButton(wrapper))).toBe(reason)
     })
 
     it('are Add pending split and Remove track in the Track view with no pending split, with no Add split', async () => {
@@ -2096,6 +2132,18 @@ describe('ReviewPage', () => {
         await deletePendingButton(wrapper).trigger('click')
 
         expect(addPendingButton(wrapper).attributes('disabled')).toBeUndefined()
+      })
+
+      it('says why it is disabled in its tooltip, with no mark and with no room at the mark', async () => {
+        const reason = 'Click the track 1 s clear of its ends and every pending split'
+        const wrapper = await mountPageWithTrack(2)
+        expect(await disabledTooltipOf(wrapper, addPendingButton(wrapper))).toBe(reason)
+
+        useSplitStore().placeTrackMark(21.5)
+        await wrapper.vm.$nextTick()
+
+        expect(addPendingButton(wrapper).attributes('disabled')).toBeDefined()
+        expect(await disabledTooltipOf(wrapper, addPendingButton(wrapper))).toBe(reason)
       })
 
       it('adds a pending split at the mark and selects it', async () => {

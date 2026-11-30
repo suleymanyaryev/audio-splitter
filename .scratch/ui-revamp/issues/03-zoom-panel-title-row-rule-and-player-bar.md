@@ -22,7 +22,7 @@
 ## Comments
 
 - Apply is a text button, `UiButton` `sm` with the Check icon and "Apply (N)", not an icon button: the count is the point of the label and must show without a tooltip. DESIGN.md's list of buttons that keep their words names it.
-- Delete split's reason, while no split is selected, is "Select a split first". The other disabled title-row buttons (Add split, Add pending split) keep no reason: the ticket names none for them, and each would need a reason getter on the split store for its several causes. A follow-up if wanted.
+- Delete split's reason, while no split is selected, is "Select a split first". Add split and Add pending split got their reasons in the review's fix, one per view, worked out in the page from the existing getters.
 - The player bar is a `role="group"` named "Player" in the page, under the view, not a widget: Export comes from the track-strip slice, which split-zoom cannot import. Its left group is Back to start, Play and the time; the right group is the play speed, the volume, the divider and Export.
 - The playhead's time is a new `PlayheadTime` component in `src/widgets/split-zoom/ui/`: the time from the start of what is on show over its length, both by `formatHundredths` (the audition's 8 s in the Split view, the track or the range otherwise). It is hidden while nothing is on show. It is a `role="timer"` named "Playhead time", so a screen reader does not announce it on every frame, and it follows the sound by `usePlayheadFrames` while playing.
 - Back to start, Export and the mute button are ghost icon buttons, as DESIGN.md gives ghost to player-bar buttons. The play speed's reset stays a secondary `UiButton`, since it shows a value and `UiButton` has no ghost; both controls keep their behaviour.

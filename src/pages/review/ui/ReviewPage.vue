@@ -229,6 +229,28 @@ const canAddSplit = computed(() =>
   split.view === 'range' ? split.canAddSplitAtMark : split.canAddSplit,
 )
 
+/*
+Why Add split is disabled, as its tooltip. A new split needs 1 s from every split and from the
+file's ends: in the Split view it goes at the window's centre, in the Range view at the mark, so the
+Range view's one reason also covers having no mark yet.
+*/
+const addSplitReason = computed(() => {
+  if (canAddSplit.value) return
+  return split.view === 'range'
+    ? 'Click the range 1 s clear of every split and both ends of the file'
+    : 'The view is centred within 1 s of a split or an end of the file'
+})
+
+/*
+Why Add pending split is disabled: no mark, a pending split selected, or a mark within 1 s of the
+track's ends or a pending split. A click on the track answers all three, as it deselects and marks.
+*/
+const addPendingSplitReason = computed(() =>
+  split.canAddPendingSplit
+    ? undefined
+    : 'Click the track 1 s clear of its ends and every pending split',
+)
+
 // The panel's title is its largest type: the selected split's time, the selected track's name, start
 // and end, or the range's start, end and length.
 const title = computed(() => {
@@ -314,6 +336,7 @@ const viewOptions = computed(() => [
           size="sm"
           label="Add split"
           :hint="split.view === 'range' ? 'Enter' : undefined"
+          :reason="addSplitReason"
           :disabled="!canAddSplit"
           @click="addSplit"
         >
@@ -335,6 +358,7 @@ const viewOptions = computed(() => [
             size="sm"
             label="Add pending split"
             hint="Enter"
+            :reason="addPendingSplitReason"
             :disabled="!split.canAddPendingSplit"
             @click="addPendingSplit"
           >
