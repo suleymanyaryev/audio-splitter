@@ -20,7 +20,7 @@ The project has a second, equal reason: I wanted to learn how digital audio work
 4. **Review** every split by eye and by ear: move, add and delete splits, name the tracks, and leave some out.
 5. **Export** the tracks you kept to a folder, or one track or range to a file, without re-encoding.
 
-**Requirements:** desktop Chrome, because the export writes through the File System Access API. A reload starts over; only the volume, the mute, the play speed, the theme and your default settings are remembered.
+**Requirements:** desktop Chrome, because the export writes through the File System Access API. A reload starts over; only the volume, the mute, the play speed, the theme, your default settings and whether the loudness settings are unfolded are remembered.
 
 **Not supported:** CUE sheets, snapping to the quietest point, re-encoded or sample-accurate cuts, other browsers, and keeping splits across a reload.
 

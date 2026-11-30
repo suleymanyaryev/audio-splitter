@@ -77,6 +77,26 @@ describe('ShortcutsDialog', () => {
     expect(section?.textContent).toContain('Mark the selected split as checked')
   })
 
+  it('says in the Track list’s section that a row selects its track and a Start time its split', async () => {
+    await openDialog()
+
+    const section = [...(dialog()?.querySelectorAll('section') ?? [])].find((candidate) =>
+      candidate.textContent?.startsWith('Track list'),
+    )
+    const rows = [...(section?.querySelectorAll('dt') ?? [])].map(
+      (key) => `${key.textContent}: ${key.nextElementSibling?.textContent}`,
+    )
+
+    expect(rows).toContain('Click a row: Select that track')
+    expect(rows).toContain('Click a Start time: Select the split there')
+    expect(rows).toContain(
+      'Checkbox on a track: Leave the track out of the export, or bring it back',
+    )
+    expect(rows).toContain('Delete split on a track: Delete the split the track starts at')
+    expect(section?.textContent).not.toContain('Eye button')
+    expect(section?.textContent).not.toContain('Merge button')
+  })
+
   it('lists C in the Track view’s section, and nowhere else', async () => {
     await openDialog()
 

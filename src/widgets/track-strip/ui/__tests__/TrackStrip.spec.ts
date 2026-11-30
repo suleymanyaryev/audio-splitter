@@ -84,18 +84,14 @@ describe('TrackStrip', () => {
     vi.restoreAllMocks()
   })
 
-  it('draws one block per track, wide in proportion to its length, with name and length', async () => {
+  it('draws one block per track, wide in proportion to its length, with its name and no length', async () => {
     useSplitStore().open(curveWithTwoGaps(), { windowSeconds: 0.05, durationSeconds: 100 })
     useSplitStore().findSplits()
 
     const wrapper = await mountStrip()
 
     expect(blocks(wrapper)).toHaveLength(3)
-    expect(blocks(wrapper).map((block) => block.text())).toEqual([
-      '10:00:21',
-      '20:00:50',
-      '30:00:28',
-    ])
+    expect(blocks(wrapper).map((block) => block.text())).toEqual(['1', '2', '3'])
     // 21 : 50.5 : 28.5 of 100 s over 1000 px.
     expect(blocks(wrapper).map((block) => block.attributes('style'))).toEqual([
       'width: 210px;',
@@ -110,11 +106,7 @@ describe('TrackStrip', () => {
     split.renameTrack(split.splits[0]!.id, 'Intro')
     await flushPromises()
 
-    expect(blocks(wrapper).map((block) => block.text())).toEqual([
-      '10:00:21',
-      'Intro0:00:50',
-      '30:00:28',
-    ])
+    expect(blocks(wrapper).map((block) => block.text())).toEqual(['1', 'Intro', '3'])
   })
 
   it('gives the full name in the tooltip and the accessible label', async () => {
@@ -144,11 +136,11 @@ describe('TrackStrip', () => {
     const wrapper = await mountStrip()
 
     expect(blocks(wrapper)).toHaveLength(1)
-    expect(blocks(wrapper)[0]?.text()).toBe('10:00:20')
+    expect(blocks(wrapper)[0]?.text()).toBe('1')
     expect(blocks(wrapper)[0]?.attributes('style')).toContain('width: 1016px')
   })
 
-  it('drops the length, then the name, of blocks too narrow for them, keeping both in the title', async () => {
+  it('drops the name of blocks too narrow for it, keeping it and the length in the title', async () => {
     useSplitStore().open(curveWithTwoGaps(), { windowSeconds: 0.05, durationSeconds: 100 })
     useSplitStore().findSplits()
     // 116 px leaves 100 px for the three tracks: 21, 50.5 and 28.5 px.
@@ -371,10 +363,10 @@ describe('TrackStrip', () => {
       expect(wrapper.findAll('li[aria-current]')).toHaveLength(0)
     })
 
-    it('keeps the name and length of a block in the button too', async () => {
+    it('keeps the name of a block in the button too', async () => {
       const { wrapper } = await mountWithTwoGaps()
 
-      expect(blocks(wrapper)[1]?.get('button').text()).toBe('20:00:50')
+      expect(blocks(wrapper)[1]?.get('button').text()).toBe('2')
     })
   })
   describe('split items', () => {

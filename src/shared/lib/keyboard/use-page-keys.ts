@@ -29,6 +29,14 @@ function isDialogOpen() {
   return document.querySelector(DIALOG_SELECTOR) !== null
 }
 
+/*
+An open menu takes every key while the focus is in it: the arrows, Home and End move, a letter
+jumps to an item, Space and Enter choose and Escape closes.
+*/
+function isInMenu(element: Element | null) {
+  return element !== null && element.closest('[role="menu"]') !== null
+}
+
 // What a control reached with Tab does with a key itself: a button presses, a slider and a radio move.
 function controlKeeps(element: Element | null, key: string) {
   if (element === null) return false
@@ -50,15 +58,15 @@ function keyTarget(event: KeyboardEvent) {
 /*
 Calls `isKeyTaken` (the caller's handler) with every key pressed anywhere on the page, for as long as the caller is mounted,
 except those that are not the page's: a key with Ctrl, Cmd or Alt (the browser's), a key typed into a
-text field, any key while a dialog is open, and a key that the control the user reached with Tab
-uses itself. The handler says whether it acted; if so the browser's own action (a scroll) is kept
+text field or pressed in an open menu, any key while a dialog is open, and a key that the control
+the user reached with Tab uses itself. The handler says whether it acted; if so the browser's own action (a scroll) is kept
 off and `onActed` is called.
 */
 export function usePageKeys(isKeyTaken: KeyHandler, options: PageKeysOptions = {}) {
   function onKeydown(event: KeyboardEvent) {
     if (event.ctrlKey || event.metaKey || event.altKey) return
     const target = keyTarget(event)
-    if (isTyping(target) || isDialogOpen()) return
+    if (isTyping(target) || isInMenu(target) || isDialogOpen()) return
     const isOwn = target !== null && (options.root?.()?.contains(target) ?? false)
     if (!isOwn && controlKeeps(target, event.key)) return
     const hasActed = isKeyTaken(event)

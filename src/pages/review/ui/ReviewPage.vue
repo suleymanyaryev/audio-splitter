@@ -6,6 +6,7 @@ import {
   Check,
   Download,
   FileDown,
+  Merge,
   Pause,
   Play,
   Plus,
@@ -36,6 +37,7 @@ import { useShortcutsDialogStore } from '@/widgets/shortcuts-dialog/model/shortc
 import ShortcutsDialog from '@/widgets/shortcuts-dialog/ui/ShortcutsDialog.vue'
 import { usePlayerStore } from '@/widgets/split-zoom/model/player.ts'
 import PlaySpeedControl from '@/widgets/split-zoom/ui/PlaySpeedControl.vue'
+import PlayheadTime from '@/widgets/split-zoom/ui/PlayheadTime.vue'
 import RangeView from '@/widgets/split-zoom/ui/RangeView.vue'
 import SplitZoom from '@/widgets/split-zoom/ui/SplitZoom.vue'
 import TrackView from '@/widgets/split-zoom/ui/TrackView.vue'
@@ -47,39 +49,28 @@ import { useExportTracksStore } from '@/widgets/track-strip/model/export-tracks.
 import ExportDialog from '@/widgets/track-strip/ui/ExportDialog.vue'
 import SingleExportDialog from '@/widgets/track-strip/ui/SingleExportDialog.vue'
 import TrackStrip from '@/widgets/track-strip/ui/TrackStrip.vue'
+import { formatDuplicateResult } from '../lib/format-duplicate-result.ts'
 
 /*
-The review screen: each panel at its fixed canvas height, with the controls it holds. Every panel
-is filled; "Export to folder…" starts the export, whose overlay (`ExportDialog`) locks the page while
-it runs. The zoom panel shows the zoom view, the Track view of the selected track or, once the user
-has dragged out a range, the Range view, as the split store's `view` says, and its
+The review screen: each panel at its fixed canvas height, with the controls it holds. The Whole
+file panel stacks the whole-file view, the track strip and the loudness controls and curve over one
+time axis, the curve's; its "Export to folder…" starts the export, whose overlay (`ExportDialog`)
+locks the page while it runs. The zoom panel shows the view the split store's `view` names, and its
 `Split | Track | Range` control is that view, each segment disabled while it has nothing to show.
-Every button in the zoom panel's title row is an icon button whose tooltip names it and its key.
-"Add split" is in the zoom view and the Range view and follows the view: at the window's centre in
-the zoom view, at the mark in the Range view; the Track view adds no split but has the pending
-splits' buttons: "Add pending split" (at the mark, enabled while there is room and none is
-selected), "Apply" (turns them all into splits and shows the Split view on the first) and "Delete
-pending split" (only while one is selected). "Export track…" is off while the track has pending
-splits, and its tooltip says why. The zoom view also has
-"Delete split", which deletes the selected split as Delete does on its handle (disabled with none
-selected), and "Play across split", which plays the selected split's clip (and reads "Stop" while
-it is decoded and "Pause" while it plays). The
-Range view and the Track view have "Play", which plays the range or the selected track (and reads
-"Stop" while it is decoded and "Pause" while it plays), and "Back to range start" or "Back to track
-start" beside it, which moves the playhead to the stretch's start; the zoom view has "Back to
-audition start" before its play button, off while no split is selected. The play speed control (a
-button that shows the speed and resets it, and a slider) and then the volume control (a mute button
-and a slider) end the row in all three views.
+Its title row follows DESIGN.md's Title-Row Rule: the view control and the editing actions of the
+view on show, a button that cannot apply there left out, and one that is blocked kept, disabled,
+its tooltip saying why. The player bar under the view holds the playing and, outside the Split
+view, the single export, with the line that says where it went.
 
 The split store holds back an action that would discard pending splits as its one open question,
 and this page shows it: "Discard N pending splits?" with Apply first, Discard and Cancel, the
 store's answers. Apply first comes first, so it takes the focus, and Escape cancels.
 
 The page mounts only once the source file is ready (src/app/App.vue), which is when the split store
-opens the file in its loudness curve and spectrogram, once, as one track with its gaps shown, and gets the track name prefix the file starts with:
-its name without the extension and a "-", or none when nothing is left of the name. The split store
-cannot import the source-file store. "New file" unmounts the page, so a new file mounts it again and
-gets its own prefix.
+opens the file in its loudness curve and spectrogram, once, as one track with its gaps shown, and
+gets the track name prefix the file starts with: its name without the extension and a "-", or none
+when nothing is left of the name. The split store cannot import the source-file store. "New file"
+unmounts the page, so a new file mounts it again and gets its own prefix.
 */
 const sourceFile = useSourceFileStore()
 const split = useSplitStore()
@@ -145,9 +136,10 @@ function confirmSingleExport(name: string) {
 }
 
 /*
-The line that says where a single export went stays until the user's next press in the view or
-a key it acts on, a view switch, a selection change or a new range. The Split view has no such line. One getter
-each: a getter returning an array is a new array every time, so it would fire on any change at all.
+The line that says where a single export went stays until the user's next press in the view or a
+key it acts on, a view switch, a selection change or a new range. The Split view has no such line.
+One getter each: a getter returning an array is a new array every time, so it would fire on any
+change at all.
 */
 watch(
   [
@@ -166,6 +158,11 @@ const hasPendingInTrackView = computed(
   () => split.view === 'track' && split.pendingSplits.length > 0,
 )
 const isExporting = computed(() => exporter.isRunning || singleExport.isRunning)
+// Beside Export to folder…: how many tracks there are, and how many the export writes.
+const trackCountLine = computed(() => {
+  const count = split.tracks.length
+  return `${count} ${count === 1 ? 'track' : 'tracks'} · ${split.exportTrackCount} included`
+})
 const savedLine = computed(() =>
   singleExport.status === 'saved' && split.view !== 'split'
     ? { file: singleExport.savedFile, folder: singleExport.savedFolderName }
@@ -197,8 +194,45 @@ function deleteSplit() {
   split.deleteSplit(selected.id)
 }
 
+// Track removal: the splits at both ends of the selected track go, joining it to its neighbours.
+function removeTrack() {
+  if (split.selectedTrack !== null) split.removeTrack(split.selectedTrack)
+}
+
+/*
+The duplicate search reports in the track list's title row, where its matches land: "Finding
+duplicates…" while it runs, what it found after, and nothing before the first search.
+*/
+const duplicateLine = computed(() => {
+  if (split.duplicateSearchStatus === 'running') return 'Finding duplicates…'
+  const result = split.duplicateResult
+  return result === null ? null : formatDuplicateResult(result.duplicates, result.partialMatches)
+})
+
 const canAddSplit = computed(() =>
   split.view === 'range' ? split.canAddSplitAtMark : split.canAddSplit,
+)
+
+/*
+Why Add split is disabled, as its tooltip. A new split needs 1 s from every split and from the
+file's ends: in the Split view it goes at the window's centre, in the Range view at the mark, so the
+Range view's one reason also covers having no mark yet.
+*/
+const addSplitReason = computed(() => {
+  if (canAddSplit.value) return
+  return split.view === 'range'
+    ? 'Click the range 1 s clear of every split and both ends of the file'
+    : 'The view is centred within 1 s of a split or an end of the file'
+})
+
+/*
+Why Add pending split is disabled: no mark, a pending split selected, or a mark within 1 s of the
+track's ends or a pending split. A click on the track answers all three, as it deselects and marks.
+*/
+const addPendingSplitReason = computed(() =>
+  split.canAddPendingSplit
+    ? undefined
+    : 'Click the track 1 s clear of its ends and every pending split',
 )
 
 // The panel's title is its largest type: the selected split's time, the selected track's name, start
@@ -258,15 +292,23 @@ const viewOptions = computed(() => [
 </script>
 
 <template>
-  <main class="grid grid-cols-12 gap-6 px-8 py-6">
+  <main class="grid grid-cols-12 gap-4 px-6 py-6">
     <UiPanel title="Whole file" class="col-span-12">
-      <SourceWaveform />
-    </UiPanel>
-
-    <UiPanel title="Loudness" class="col-span-12">
       <template #actions>
-        <LoudnessSettings />
+        <span class="text-sm whitespace-nowrap">{{ trackCountLine }}</span>
+        <UiButton
+          variant="primary"
+          size="lg"
+          :disabled="sourceFile.status !== 'ready' || isExporting || split.exportTrackCount === 0"
+          @click="exportTracks"
+        >
+          <Download class="size-4 shrink-0" />
+          Export to folder…
+        </UiButton>
       </template>
+      <SourceWaveform />
+      <TrackStrip class="mt-3" />
+      <LoudnessSettings class="mt-4 mb-3" />
       <LoudnessCurve />
     </UiPanel>
 
@@ -278,92 +320,61 @@ const viewOptions = computed(() => [
           size="sm"
           label="Add split"
           :hint="split.view === 'range' ? 'Enter' : undefined"
+          :reason="addSplitReason"
           :disabled="!canAddSplit"
           @click="addSplit"
         >
           <Plus class="size-4 shrink-0" />
         </UiIconButton>
         <UiIconButton
-          v-if="split.view === 'track'"
-          size="sm"
-          label="Add pending split"
-          hint="Enter"
-          :disabled="!split.canAddPendingSplit"
-          @click="addPendingSplit"
-        >
-          <BookmarkPlus class="size-4 shrink-0" />
-        </UiIconButton>
-        <UiIconButton
-          v-if="split.view === 'track'"
-          size="sm"
-          label="Apply"
-          :disabled="split.pendingSplits.length === 0"
-          @click="split.applyPendingSplits()"
-        >
-          <Check class="size-4 shrink-0" />
-        </UiIconButton>
-        <UiIconButton
-          v-if="split.view === 'track' && split.selectedPendingSplit !== null"
-          size="sm"
-          label="Delete pending split"
-          hint="Delete"
-          @click="deletePendingSplit"
-        >
-          <BookmarkMinus class="size-4 shrink-0" />
-        </UiIconButton>
-        <UiIconButton
           v-if="split.view === 'split'"
           size="sm"
           label="Delete split"
           hint="Delete"
+          :reason="split.selectedSplit === null ? 'Select a split first' : undefined"
           :disabled="split.selectedSplit === null"
           @click="deleteSplit"
         >
           <Trash2 class="size-4 shrink-0" />
         </UiIconButton>
-        <UiIconButton
-          size="sm"
-          :label="`Back to ${split.view === 'split' ? 'audition' : split.view} start`"
-          hint="Home"
-          :disabled="!player.hasSubject"
-          @click="player.backToStart()"
-        >
-          <SkipBack class="size-4 shrink-0" />
-        </UiIconButton>
-        <UiIconButton
-          variant="primary"
-          size="sm"
-          :label="playButtonLabel"
-          hint="Space"
-          :disabled="!player.hasSubject"
-          @click="player.toggle()"
-        >
-          <Square
-            v-if="player.status === 'loading'"
-            class="size-4 shrink-0"
-            fill="currentColor"
-            :stroke-width="0"
-          />
-          <Pause
-            v-else-if="player.status === 'playing'"
-            class="size-4 shrink-0"
-            fill="currentColor"
-            :stroke-width="0"
-          />
-          <Play v-else class="size-4 shrink-0" fill="currentColor" :stroke-width="0" />
-        </UiIconButton>
-        <UiIconButton
-          v-if="split.view !== 'split'"
-          size="sm"
-          :label="split.view === 'range' ? 'Export range…' : 'Export track…'"
-          :reason="hasPendingInTrackView ? 'Apply or delete pending splits first' : undefined"
-          :disabled="isExporting || hasPendingInTrackView"
-          @click="openSingleExport"
-        >
-          <FileDown class="size-4 shrink-0" />
-        </UiIconButton>
-        <PlaySpeedControl />
-        <VolumeControl />
+        <template v-if="split.view === 'track'">
+          <UiIconButton
+            size="sm"
+            label="Add pending split"
+            hint="Enter"
+            :reason="addPendingSplitReason"
+            :disabled="!split.canAddPendingSplit"
+            @click="addPendingSplit"
+          >
+            <BookmarkPlus class="size-4 shrink-0" />
+          </UiIconButton>
+          <UiButton
+            v-if="split.pendingSplits.length > 0"
+            size="sm"
+            @click="split.applyPendingSplits()"
+          >
+            <Check class="size-4 shrink-0" />
+            Apply ({{ split.pendingSplits.length }})
+          </UiButton>
+          <UiIconButton
+            v-if="split.selectedPendingSplit !== null"
+            size="sm"
+            label="Delete pending split"
+            hint="Delete"
+            @click="deletePendingSplit"
+          >
+            <BookmarkMinus class="size-4 shrink-0" />
+          </UiIconButton>
+          <UiIconButton
+            size="sm"
+            label="Remove track"
+            :reason="split.tracks.length < 2 ? 'The only track cannot be removed' : undefined"
+            :disabled="split.tracks.length < 2"
+            @click="removeTrack"
+          >
+            <Merge class="size-4 shrink-0" />
+          </UiIconButton>
+        </template>
       </template>
       <!-- Capturing, so a press the view handles itself still clears the saved line. -->
       <div @pointerdown.capture="singleExport.dismissSaved()">
@@ -371,32 +382,85 @@ const viewOptions = computed(() => [
         <TrackView v-else-if="split.view === 'track'" @acted="singleExport.dismissSaved()" />
         <SplitZoom v-else />
       </div>
+      <div role="group" aria-label="Player" class="mt-3 flex items-center justify-between gap-6">
+        <div class="flex items-center gap-2">
+          <UiIconButton
+            variant="ghost"
+            size="sm"
+            :label="`Back to ${split.view === 'split' ? 'audition' : split.view} start`"
+            hint="Home"
+            :disabled="!player.hasSubject"
+            @click="player.backToStart()"
+          >
+            <SkipBack class="size-4 shrink-0" />
+          </UiIconButton>
+          <UiIconButton
+            variant="primary"
+            size="sm"
+            :label="playButtonLabel"
+            hint="Space"
+            :disabled="!player.hasSubject"
+            @click="player.toggle()"
+          >
+            <Square
+              v-if="player.status === 'loading'"
+              class="size-4 shrink-0"
+              fill="currentColor"
+              :stroke-width="0"
+            />
+            <Pause
+              v-else-if="player.status === 'playing'"
+              class="size-4 shrink-0"
+              fill="currentColor"
+              :stroke-width="0"
+            />
+            <Play v-else class="size-4 shrink-0" fill="currentColor" :stroke-width="0" />
+          </UiIconButton>
+          <PlayheadTime class="ml-1" />
+        </div>
+        <div class="flex items-center gap-2 text-muted">
+          <PlaySpeedControl />
+          <VolumeControl />
+          <template v-if="split.view !== 'split'">
+            <span aria-hidden="true" class="h-5 w-px bg-hairline" />
+            <UiIconButton
+              variant="ghost"
+              size="sm"
+              :label="split.view === 'range' ? 'Export range…' : 'Export track…'"
+              :reason="hasPendingInTrackView ? 'Apply or delete pending splits first' : undefined"
+              :disabled="isExporting || hasPendingInTrackView"
+              @click="openSingleExport"
+            >
+              <FileDown class="size-4 shrink-0" />
+            </UiIconButton>
+          </template>
+        </div>
+      </div>
       <p v-if="savedLine" role="status" class="mt-2 text-sm text-muted">
         Saved <span class="font-semibold text-ink">{{ savedLine.file }}</span> in
         <span class="font-semibold text-ink">{{ savedLine.folder }}</span>
       </p>
     </UiPanel>
 
-    <UiPanel title="Track list" class="col-span-4">
+    <!-- As tall as the zoom panel beside it: the list fills the rest and scrolls inside itself. -->
+    <UiPanel title="Track list" class="col-span-4 flex flex-col">
       <template #actions>
+        <span class="text-sm whitespace-nowrap"
+          >{{ split.exportTrackCount }} of {{ split.tracks.length }} included</span
+        >
+        <p
+          v-if="split.duplicateSearchStatus === 'failed'"
+          role="alert"
+          class="min-w-0 text-xs font-semibold break-words text-split"
+        >
+          Couldn't find duplicates: {{ split.duplicateSearchFailure }}
+        </p>
+        <p v-else-if="duplicateLine !== null" role="status" class="text-sm whitespace-nowrap">
+          {{ duplicateLine }}
+        </p>
         <TrackNamePrefixField />
       </template>
       <TrackList />
-    </UiPanel>
-
-    <UiPanel :title="`Tracks (${split.tracks.length})`" class="col-span-12">
-      <template #actions>
-        <UiButton
-          variant="primary"
-          size="lg"
-          :disabled="sourceFile.status !== 'ready' || isExporting || split.exportTrackCount === 0"
-          @click="exportTracks"
-        >
-          <Download class="size-4 shrink-0" />
-          Export to folder…
-        </UiButton>
-      </template>
-      <TrackStrip />
     </UiPanel>
 
     <ExportDialog />

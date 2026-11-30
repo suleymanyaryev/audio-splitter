@@ -4,20 +4,17 @@ export const SPLIT_ITEM_PX = 8
 const MIN_BLOCK_PX = 12
 // From this width a block shows its name (the text is cut with an ellipsis if it is longer).
 const NAME_FROM_PX = 32
-// From this width a block shows its length under the name.
-const LENGTH_FROM_PX = 72
 
 export function layoutTrackBlocks(
   lengthsSeconds: readonly number[],
   stripWidthPx: number,
-): { widthPx: number; showName: boolean; showLength: boolean }[] {
+): { widthPx: number; showName: boolean }[] {
   const count = lengthsSeconds.length
   const available = Math.max(0, stripWidthPx - SPLIT_ITEM_PX * Math.max(0, count - 1))
   const widths = proportionalWidths(lengthsSeconds, available)
   return widths.map((widthPx) => ({
     widthPx,
     showName: widthPx >= NAME_FROM_PX,
-    showLength: widthPx >= LENGTH_FROM_PX,
   }))
 }
 

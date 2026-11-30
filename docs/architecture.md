@@ -39,17 +39,18 @@ An arrow means "may import from". Two slices of one layer never import each othe
 
 ## The stores
 
-The app's state lives in Pinia setup stores, in memory. The volume, the mute flag, the play speed and the default settings are also saved in `localStorage`.
+The app's state lives in Pinia setup stores, in memory. The volume, the mute flag, the play speed, the default settings and whether the loudness settings are unfolded are also saved in `localStorage`.
 
-| Store              | Slice                      | Holds                                                    |
-| ------------------ | -------------------------- | -------------------------------------------------------- |
-| `source-file`      | `entities/source-file`     | The file, its summaries, load progress, the ffmpeg session |
-| `split`            | `entities/split`           | Settings, splits, tracks, matches, selection, edits      |
-| `player`           | `widgets/split-zoom`       | The one player and what it plays                         |
-| `export-tracks`    | `widgets/track-strip`      | The export to a folder                                   |
-| `export-single`    | `widgets/track-strip`      | The export of one track or range                         |
-| `export-lock`      | `widgets/track-strip`      | Which export runs                                        |
-| `shortcuts-dialog` | `widgets/shortcuts-dialog` | Whether the shortcuts dialog is open                     |
+| Store                 | Slice                      | Holds                                                      |
+| --------------------- | -------------------------- | ---------------------------------------------------------- |
+| `source-file`         | `entities/source-file`     | The file, its summaries, load progress, the ffmpeg session |
+| `split`               | `entities/split`           | Settings, splits, tracks, matches, selection, edits        |
+| `player`              | `widgets/split-zoom`       | The one player and what it plays                           |
+| `export-tracks`       | `widgets/track-strip`      | The export to a folder                                     |
+| `export-single`       | `widgets/track-strip`      | The export of one track or range                           |
+| `export-lock`         | `widgets/track-strip`      | Which export runs                                          |
+| `shortcuts-dialog`    | `widgets/shortcuts-dialog` | Whether the shortcuts dialog is open                       |
+| `settings-disclosure` | `widgets/loudness-curve`   | Whether the loudness settings are unfolded                 |
 
 Two modules live inside the `split` store rather than beside it:
 

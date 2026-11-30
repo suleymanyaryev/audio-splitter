@@ -114,10 +114,17 @@ async function rootFileNames(page: Page) {
   })
 }
 
+// Export to folder… sits in the Whole file panel's title row.
+function exportToFolderButton(page: Page) {
+  return page
+    .getByRole('region', { name: 'Whole file' })
+    .getByRole('button', { name: 'Export to folder…' })
+}
+
 async function openReviewPage(page: Page, fixture: string) {
   await page.goto('/')
   await page.locator('input[type="file"]').setInputFiles(`e2e/fixtures/${fixture}`)
-  await expect(page.getByRole('button', { name: 'Export to folder…' })).toBeEnabled({
+  await expect(exportToFolderButton(page)).toBeEnabled({
     timeout: 20_000,
   })
   // The file opens as one track; the two gaps become splits on request.
@@ -126,7 +133,7 @@ async function openReviewPage(page: Page, fixture: string) {
 }
 
 async function exportToFolder(page: Page, summary: string) {
-  await page.getByRole('button', { name: 'Export to folder…' }).click()
+  await exportToFolderButton(page).click()
   await expect(page.getByText(summary)).toBeVisible({ timeout: 20_000 })
   await page.getByRole('button', { name: 'Close' }).click()
   await expect(page.getByText(summary)).toBeHidden()
@@ -232,7 +239,9 @@ for (const { fixture, stem, extension } of CASES) {
     }
 
     // A quarter to a half of the 40 s file: about 10 s to 20 s.
-    const waveform = page.getByRole('region', { name: 'Whole file' }).locator('canvas')
+    const waveform = page
+      .getByRole('region', { name: 'Whole file' })
+      .getByLabel('Waveform of the whole file')
     // Selecting track 2 in the list scrolls the page, and the mouse only reaches what is in view.
     await waveform.scrollIntoViewIfNeeded()
     const box = (await waveform.boundingBox())!

@@ -80,7 +80,10 @@ const overLine = computed(
     depthDrag.overLine.value,
 )
 
-// The same five times as the whole-file view, so the two panels read on one time axis.
+/*
+Five times spread edge to edge: the Whole file panel's one time axis, which the whole-file view
+and the track strip above share, as they run the same width.
+*/
 const axisTimes = computed(() => {
   const duration = sourceFile.durationSeconds ?? 0
   return [0, 0.25, 0.5, 0.75, 1].map((fraction) => formatDuration(duration * fraction))
@@ -277,7 +280,8 @@ watch(
       @pointercancel="onPointerEnd"
       @lostpointercapture="onPointerEnd"
     />
-    <ContrastLane />
+    <!-- Only while contrast is on: off, the lane would show a curve no split comes from. -->
+    <ContrastLane v-if="split.contrastOn" />
     <div class="mt-1 flex justify-between text-xs text-muted">
       <span v-for="(time, index) in axisTimes" :key="index">{{ time }}</span>
     </div>

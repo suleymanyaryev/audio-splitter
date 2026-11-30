@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, useTemplateRef, watch } from 'vue'
+import { useTemplateRef, watch } from 'vue'
 
 import { useSourceFileStore } from '@/entities/source-file/model/source-file.ts'
 import { ZOOM_WINDOW_SECONDS } from '@/entities/split/config/zoom-window.ts'
@@ -15,7 +15,6 @@ import { landSpans } from '@/shared/lib/canvas/land-spans.ts'
 import { prepareCanvas } from '@/shared/lib/canvas/prepare-canvas.ts'
 import { timeToX, xToTime } from '@/shared/lib/canvas/time-axis.ts'
 import { useCanvasRedraw } from '@/shared/lib/canvas/use-canvas-redraw.ts'
-import { formatDuration } from '@/shared/lib/time/format-duration.ts'
 import { CHIP_DIAMETER, placeSplitNumbers } from '../lib/place-split-numbers.ts'
 import { useRangeDrag } from '../lib/use-range-drag.ts'
 import { zoomOutline } from '../lib/zoom-outline.ts'
@@ -31,12 +30,6 @@ const RANGE_EDGE_WIDTH = 1
 const sourceFile = useSourceFileStore()
 const split = useSplitStore()
 const canvas = useTemplateRef('canvas')
-
-// Five times spread edge to edge under the canvas.
-const axisTimes = computed(() => {
-  const duration = sourceFile.durationSeconds ?? 0
-  return [0, 0.25, 0.5, 0.75, 1].map((fraction) => formatDuration(duration * fraction))
-})
 
 // The horizontal extent of what the panel shows, or null when the outline is the range's alone.
 function shownOutline(duration: number, width: number) {
@@ -202,19 +195,15 @@ watch(
 </script>
 
 <template>
-  <div>
-    <canvas
-      ref="canvas"
-      class="block h-30 w-full cursor-pointer"
-      aria-label="Waveform of the whole file"
-      @pointerdown="onPointerDown"
-      @pointermove="onPointerMove"
-      @pointerup="onPointerUp"
-      @pointercancel="onPointerCancel"
-      @lostpointercapture="onPointerCancel"
-    />
-    <div class="mt-1 flex justify-between text-xs text-muted">
-      <span v-for="(time, index) in axisTimes" :key="index">{{ time }}</span>
-    </div>
-  </div>
+  <!-- No time axis of its own: the Whole file panel's one axis is under the loudness curve. -->
+  <canvas
+    ref="canvas"
+    class="block h-30 w-full cursor-pointer"
+    aria-label="Waveform of the whole file"
+    @pointerdown="onPointerDown"
+    @pointermove="onPointerMove"
+    @pointerup="onPointerUp"
+    @pointercancel="onPointerCancel"
+    @lostpointercapture="onPointerCancel"
+  />
 </template>

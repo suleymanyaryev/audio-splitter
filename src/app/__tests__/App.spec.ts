@@ -1,4 +1,6 @@
 import { beforeEach, describe, it, expect, vi } from 'vitest'
+import { nextTick } from 'vue'
+import { Moon, Sun } from 'lucide-vue-next'
 import { createPinia, setActivePinia } from 'pinia'
 
 import { flushPromises, mount } from '@vue/test-utils'
@@ -10,7 +12,7 @@ import {
   flacProbeLog,
 } from '@/shared/api/ffmpeg/__tests__/fake-ffmpeg.ts'
 import { useSplitStore } from '@/entities/split/model/split.ts'
-import { useTheme } from '@/shared/lib/theme/theme.ts'
+import { startTheme, useTheme } from '@/shared/lib/theme/theme.ts'
 import App from '../App.vue'
 
 vi.mock('@/shared/api/ffmpeg/ffmpeg.ts', () => ({ openFfmpeg: vi.fn() }))
@@ -48,16 +50,23 @@ function shortcutsDialog() {
   return document.querySelector('[role="dialog"]')
 }
 
-function themeRadios(wrapper: ReturnType<typeof mount>) {
-  return wrapper.findAll('header [role="radiogroup"][aria-label="Theme"] [role="radio"]')
+function themeButton(wrapper: ReturnType<typeof mount>) {
+  return wrapper.get('header button[aria-haspopup="menu"][aria-label^="Theme"]')
 }
 
-function themeRadio(wrapper: ReturnType<typeof mount>, name: string) {
-  const found = themeRadios(wrapper).find(
-    (candidate) => candidate.attributes('aria-label') === name,
-  )
-  if (!found) throw new Error(`no ${name} option`)
+function themeChoices() {
+  return [...document.querySelectorAll('[role="menu"] [role="menuitemradio"]')]
+}
+
+function themeChoice(name: string) {
+  const found = themeChoices().find((candidate) => candidate.textContent?.trim() === name)
+  if (!found) throw new Error(`no ${name} choice`)
   return found
+}
+
+async function openThemeMenu(wrapper: ReturnType<typeof mount>) {
+  await themeButton(wrapper).trigger('keydown', { key: 'Enter' })
+  await flushPromises()
 }
 
 function newFileButton(wrapper: ReturnType<typeof mount>) {
@@ -114,7 +123,7 @@ describe('App', () => {
     expect(split.gaps).toEqual([{ startSeconds: 15, endSeconds: 30, edge: 'run-out' }])
     expect(split.tracks).toHaveLength(1)
     expect(split.tracks[0]?.lengthSeconds).toBe(30)
-    expect(headings(wrapper)).toContain('Tracks (1)')
+    expect(wrapper.text()).toContain('1 track · 1 included')
     expect(wrapper.findAll('tbody tr')).toHaveLength(1)
 
     await newFileButton(wrapper).trigger('click')
@@ -170,22 +179,17 @@ describe('App', () => {
     expect(wrapper.text()).not.toContain('evening-set-vol3.m4a')
   })
 
-  describe('the theme switch', () => {
+  describe('the theme button', () => {
     beforeEach(() => {
       useTheme().setThemeChoice('system')
     })
 
-    it('is in the header on the load page, before "Local only", with the choice checked', () => {
+    it('is in the header on the load page, before "Local only", named by the choice', () => {
       const wrapper = mount(App)
 
-      expect(themeRadios(wrapper).map((option) => option.attributes('aria-label'))).toEqual([
-        'System',
-        'Light',
-        'Dark',
-      ])
-      expect(themeRadio(wrapper, 'System').attributes('aria-checked')).toBe('true')
+      expect(themeButton(wrapper).attributes('aria-label')).toBe('Theme: System')
       const header = wrapper.get('header').html()
-      expect(header.indexOf('role="radiogroup"')).toBeLessThan(header.indexOf('Local only'))
+      expect(header.indexOf('Theme: System')).toBeLessThan(header.indexOf('Local only'))
     })
 
     it('is in the header on the review page too', async () => {
@@ -193,16 +197,36 @@ describe('App', () => {
       await chooseFile(wrapper, file)
 
       expect(headings(wrapper)).toContain('Whole file')
-      expect(themeRadios(wrapper)).toHaveLength(3)
+      expect(themeButton(wrapper).attributes('aria-label')).toBe('Theme: System')
     })
 
-    it('sets the theme choice when an option is chosen', async () => {
-      const wrapper = mount(App)
+    it('opens a menu of System, Light and Dark with the choice checked', async () => {
+      const wrapper = mount(App, { attachTo: document.body })
 
-      await themeRadio(wrapper, 'Dark').trigger('click')
+      await openThemeMenu(wrapper)
+
+      expect(themeChoices().map((choice) => choice.textContent?.trim())).toEqual([
+        'System',
+        'Light',
+        'Dark',
+      ])
+      expect(themeChoice('System').getAttribute('aria-checked')).toBe('true')
+      expect(themeChoice('Dark').getAttribute('aria-checked')).toBe('false')
+      wrapper.unmount()
+    })
+
+    it('sets the theme choice when one is chosen, and names it', async () => {
+      const wrapper = mount(App, { attachTo: document.body })
+      await openThemeMenu(wrapper)
+
+      themeChoice('Dark').dispatchEvent(new MouseEvent('click', { bubbles: true }))
+      await flushPromises()
 
       expect(useTheme().themeChoice.value).toBe('dark')
-      expect(themeRadio(wrapper, 'Dark').attributes('aria-checked')).toBe('true')
+      expect(themeButton(wrapper).attributes('aria-label')).toBe('Theme: Dark')
+      await openThemeMenu(wrapper)
+      expect(themeChoice('Dark').getAttribute('aria-checked')).toBe('true')
+      wrapper.unmount()
     })
 
     it('shows the saved choice', () => {
@@ -210,7 +234,27 @@ describe('App', () => {
 
       const wrapper = mount(App)
 
-      expect(themeRadio(wrapper, 'Light').attributes('aria-checked')).toBe('true')
+      expect(themeButton(wrapper).attributes('aria-label')).toBe('Theme: Light')
+    })
+
+    it('shows the theme in effect: on System, the one the OS gives', async () => {
+      /*
+      jsdom has no matchMedia: a dark OS stands in for it while the theme starts. Not `stubGlobal`,
+      whose undoing would also take the setup file's stubs away.
+      */
+      const darkOs = { matches: true, addEventListener: () => {}, removeEventListener: () => {} }
+      Object.defineProperty(globalThis, 'matchMedia', { value: () => darkOs, configurable: true })
+      const stop = startTheme()
+      Reflect.deleteProperty(globalThis, 'matchMedia')
+
+      const wrapper = mount(App)
+      expect(themeButton(wrapper).findComponent(Moon).exists()).toBe(true)
+      expect(themeButton(wrapper).findComponent(Sun).exists()).toBe(false)
+
+      useTheme().setThemeChoice('light')
+      await nextTick()
+      expect(themeButton(wrapper).findComponent(Sun).exists()).toBe(true)
+      stop()
     })
   })
 

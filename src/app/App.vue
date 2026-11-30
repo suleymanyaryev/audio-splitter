@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, type Component } from 'vue'
+import { computed, ref } from 'vue'
 import { CircleQuestionMark, Monitor, Moon, Sun } from 'lucide-vue-next'
 
 import { useSourceFileStore } from '@/entities/source-file/model/source-file.ts'
@@ -12,7 +12,7 @@ import { formatDuration } from '@/shared/lib/time/format-duration.ts'
 import UiButton from '@/shared/ui/UiButton.vue'
 import UiDialog from '@/shared/ui/UiDialog.vue'
 import UiIconButton from '@/shared/ui/UiIconButton.vue'
-import UiSegmentedControl from '@/shared/ui/UiSegmentedControl.vue'
+import UiMenu, { type UiMenuEntry } from '@/shared/ui/UiMenu.vue'
 import { useShortcutsDialogStore } from '@/widgets/shortcuts-dialog/model/shortcuts-dialog.ts'
 
 // No router: the page follows whether a file is loaded (docs/adr/0001-fsd-subset.md).
@@ -20,13 +20,23 @@ const sourceFile = useSourceFileStore()
 const split = useSplitStore()
 const shortcuts = useShortcutsDialogStore()
 
-// The header's theme switch: the module owns the choice, the control only shows and sets it.
-const { themeChoice, setThemeChoice } = useTheme()
-const THEME_OPTIONS: { value: ThemeChoice; label: string; icon: Component }[] = [
-  { value: 'system', label: 'System', icon: Monitor },
-  { value: 'light', label: 'Light', icon: Sun },
-  { value: 'dark', label: 'Dark', icon: Moon },
-]
+/*
+The header's theme button: the module owns the choice, the button only shows and sets it. Its icon
+is the theme in effect (on System, the OS's); its name and the checked item are the choice.
+*/
+const { themeChoice, themeInEffect, setThemeChoice } = useTheme()
+const THEME_NAMES: Record<ThemeChoice, string> = { system: 'System', light: 'Light', dark: 'Dark' }
+const THEME_ICONS = { system: Monitor, light: Sun, dark: Moon }
+const themeItems = computed<UiMenuEntry[]>(() =>
+  (['system', 'light', 'dark'] as const).map((choice) => ({
+    label: THEME_NAMES[choice],
+    icon: THEME_ICONS[choice],
+    checked: themeChoice.value === choice,
+    select: () => {
+      setThemeChoice(choice)
+    },
+  })),
+)
 
 // The file chip: the name while loading, then its duration once the probe has read it.
 const chip = computed(() => {
@@ -63,14 +73,17 @@ function discardAndReset() {
     >
       {{ chip }}
     </span>
-    <UiSegmentedControl
-      class="ml-auto"
-      variant="inverse"
-      label="Theme"
-      :options="THEME_OPTIONS"
-      :model-value="themeChoice"
-      @update:model-value="setThemeChoice"
-    />
+    <!-- The menu renders no element of its own, so the push to the right sits on a wrapper. -->
+    <span class="ml-auto flex">
+      <UiMenu
+        size="md"
+        variant="inverse"
+        :label="`Theme: ${THEME_NAMES[themeChoice]}`"
+        :items="themeItems"
+      >
+        <component :is="THEME_ICONS[themeInEffect]" class="size-4 shrink-0" />
+      </UiMenu>
+    </span>
     <span class="shrink-0 text-xs text-on-band-muted">Local only · nothing is uploaded</span>
     <UiIconButton
       v-if="sourceFile.status === 'ready'"

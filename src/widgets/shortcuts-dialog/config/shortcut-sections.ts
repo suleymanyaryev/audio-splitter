@@ -126,20 +126,17 @@ export const SHORTCUT_SECTIONS: ShortcutSection[] = [
     id: 'track-list',
     title: 'Track list',
     rows: [
-      { input: 'Click a row', does: 'Select that track or split' },
+      { input: 'Click a row', does: 'Select that track' },
+      { input: 'Click a Start time', does: 'Select the split there' },
       { input: 'Click a match’s words', does: 'Select the track it names, in the Track view' },
       { input: 'Type in a name', does: 'Name the track' },
       { input: 'Enter in a name', does: 'Save the name' },
       { input: 'Escape in a name', does: 'Put the old name back' },
       {
-        input: 'Eye button on a track',
+        input: 'Checkbox on a track',
         does: 'Leave the track out of the export, or bring it back',
       },
-      {
-        input: 'Merge button on a track',
-        does: 'Remove the track, merging it with its neighbours',
-      },
-      { input: 'Trash button on a split', does: 'Delete the split' },
+      { input: 'Delete split on a track', does: 'Delete the split the track starts at' },
     ],
   },
 ]

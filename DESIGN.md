@@ -88,7 +88,6 @@ spacing:
   md: '12px'
   lg: '16px'
   xl: '24px'
-  page: '32px'
 components:
   button-primary:
     backgroundColor: '{colors.fill}'
@@ -222,7 +221,7 @@ components:
     backgroundColor: '{colors.track}'
     textColor: '{colors.on-track}'
     rounded: '{rounded.control}'
-    padding: '0 12px'
+    padding: '0 4px'
   split-chip:
     backgroundColor: '{colors.split}'
     textColor: '{colors.on-split}'
@@ -247,7 +246,7 @@ The waveforms and the loudness curve are the content, so the chrome is quiet: on
 
 Every token has a dark value (`*-dark` in the frontmatter) except `mark`.
 
-**Contrast.** In both themes text holds 4.5:1 against what it sits on, and what is not text but must be seen (a line, a control's border, the focus ring, a fill's edge) holds 3:1. `src/app/styles/__tests__/contrast.spec.ts` checks the pairs the app uses against this rule.
+**Contrast.** In both themes text holds 4.5:1 against what it sits on, and what is not text but must be seen (a line, a control's border, the focus ring, a fill's edge) holds 3:1. `src/app/styles/__tests__/contrast.spec.ts` checks the app's pairs.
 
 ### Primary
 
@@ -307,9 +306,11 @@ Albert Sans (with ui-sans-serif, system-ui, sans-serif) at four weights (400, 50
 
 ## Layout
 
-Desktop Chrome only. The page is the ground with panels laid on it: 32px (`page`) side margins, 24px (`xl`) above the first panel, below the last and between panels, 16px padding inside a panel. Spacing uses Tailwind's 4 px unit, in the frontmatter's `spacing` steps.
+Desktop Chrome only. Panels lie on the ground with 24px (`xl`) page margins, 16px (`lg`) between them and inside each. Spacing takes the frontmatter's `spacing` steps.
 
-A panel's title row comes first: the title on the left, metadata or controls on the right, baseline-aligned for text and centred when it holds a control. Canvas views run the panel's full content width, with three to five Caption times spread edge to edge underneath.
+The review page: the Whole file panel on top, then the zoom panel (two thirds wide) beside the track list, as tall. The first stacks the whole-file view, the track strip, the loudness controls, the curve and the contrast lane on one time axis, five Caption times under the last.
+
+A panel's title row comes first: the title on the left, metadata or controls on the right, baseline-aligned for text and centred when it holds a control. Canvas views run the panel's full content width.
 
 ## Elevation & Depth
 
@@ -331,7 +332,7 @@ Controls (buttons, fields, the file chip, the track strip and its blocks) have `
 
 Every kit component lives in `src/shared/ui/` as `Ui<Name>.vue`: a Reka UI 2 primitive or a native element, styled with Tailwind 4 utilities on the tokens. A new look is a prop or variant of the kit component, not a class string at the call site.
 
-**Focus.** Every interactive element shows `focus-visible:focus-ring`, per the Ink Focus Rule. A mouse press takes no focus from a button, a segmented option, a slider thumb or a row's button, so the next key goes to the view on show ([ADR 0002](docs/adr/0002-keys-belong-to-the-view-on-show.md)); Tab still focuses them.
+**Focus.** Every interactive element shows `focus-visible:focus-ring`, per the Ink Focus Rule. A mouse press takes no focus from a button, option or thumb, so the next key goes to the view on show ([ADR 0002](docs/adr/0002-keys-belong-to-the-view-on-show.md)); Tab still focuses them.
 
 **States.** Every kit control answers the same way:
 
@@ -343,7 +344,7 @@ Every kit component lives in `src/shared/ui/` as `Ui<Name>.vue`: a Reka UI 2 pri
 
 **Motion.** `tint-transition` (colour, background and border, 120 ms ease-out, none under `prefers-reduced-motion`) on controls, table rows and the strip's blocks and split items. The focus ring appears at once. Nothing else animates.
 
-**Icons.** `lucide-vue-next`, 16 px, stroke 2, round caps and joins, `currentColor`; Play, Pause and Square are filled. The set: Play, Pause, Square (stop), SkipBack (back to the start), Plus (add split), Trash2 (delete split), Merge (remove track), Eye and EyeOff (leave out, bring back), X (dismiss), Volume2 and VolumeX (mute, unmute), Download (export to folder), FileDown (single export), BookmarkPlus, Check and BookmarkMinus (add, apply, delete a pending split), CircleQuestionMark (shortcuts), Monitor, Sun and Moon (the theme). Two actions that could be confused never share an icon. Unicode glyphs are never icons; the middle dot and the minus sign are text.
+**Icons.** `lucide-vue-next`, 16 px, stroke 2, round caps and joins, `currentColor`; Play, Pause and Square are filled. The set: Play, Pause, Square (stop), SkipBack (back to the start), Plus (add split), Trash2 (delete split, in the title row and a track's row), Merge (remove track), X (dismiss), Volume2 and VolumeX (mute, unmute), Download (export to folder), FileDown (single export), BookmarkPlus, Check and BookmarkMinus (add, apply, delete a pending split; Check is also the tick of a checkbox and of a menu's chosen item), CircleQuestionMark (shortcuts), Monitor, Sun and Moon (the theme), Ellipsis (a menu), ChevronDown and ChevronUp (unfold, fold), ScanSearch (find duplicates), Eraser (clear all splits). Two actions that could be confused never share an icon. Unicode glyphs are never icons; the middle dot and the minus sign are text.
 
 ### Buttons
 
@@ -352,19 +353,33 @@ Every kit component lives in `src/shared/ui/` as `Ui<Name>.vue`: a Reka UI 2 pri
 - **Primary:** the slate fill. One per panel at most: the panel's main action.
 - **Secondary** (default): `surface` with an `edge` border.
 - **Danger:** rust outline and text at rest, filled rust with `on-split` text on hover and pressed. For an action that throws work away.
-- **Inverse:** `on-band` fill with `band` text, white on hover, `on-band-muted` while pressed, only on the header band. Its ring is spelled out (`focus-visible:outline-on-band`), not `focus-ring` plus a colour.
-- **Sizes:** `md` 36px, `sm` 32px for title rows and table rows, `lg` 40px with Title text for the Export action alone.
+- **Inverse:** `on-band` fill with `band` text, white on hover, `on-band-muted` while pressed, only on the header band.
+- **Sizes:** `md` 36px, `sm` 32px for title rows, `lg` 40px with Title text for the Export action alone.
 
-A crowded title row uses icon buttons; a button keeps its words where the action needs them (Export, New file, a dialog's actions).
+A crowded title row uses icon buttons; a button keeps its words where the action needs them (Export, New file, Apply (N), a dialog's actions).
 
 ### IconButton
 
-`UiIconButton`: a square holding one icon, styled as a secondary button; `md` 36px, `sm` 32px. The `primary` variant is a title row's one main action; `inverse` is for the header band.
+`UiIconButton`: a square holding one icon, styled as a secondary button; `md` 36px, `sm` 32px for title rows, `xs` 24px for table rows. The `primary` variant is a title row's one main action; `ghost`, for in-row and player-bar buttons, has no border at rest and the `edge` border on hover; `inverse` is for the header band.
 
 - `label` is required: it is the accessible name and the tooltip.
 - `hint` names the key, which the tooltip says after the label ("Add split (Enter)"); the accessible name stays the label.
 - `reason` says why the button is off ("Apply or delete pending splits first"), and while set the tooltip says it instead.
 - A caller's `class` and listeners go to the button, not to the tooltip around it.
+
+### Menu
+
+`UiMenu`: a short list of actions behind an icon button (`label`, `size`, `variant`), on Reka UI's dropdown menu. Flat, per the Flat Sleeve Rule: `surface`, an `edge` border, `panel` corners, 4px padding, 4px under the button and aligned to its end.
+
+- An item is 32px tall, Label text with an optional icon 8px before it, `control` corners; highlighted, the 40% land tint.
+- **Danger:** rust text, filled rust with `on-split` text when highlighted. For an action that throws work away.
+- **Separator:** a 1px `hairline` rule between groups.
+- A disabled item is 40% and is skipped by the arrow keys. Choosing an item closes the menu.
+- **Choice:** a checked item ends in a Check.
+
+### Checkbox
+
+`UiCheckbox`: a 16px box with `control` corners, an `edge` border on `surface` (ink on hover) and an ink check; the focus ring; 40% when disabled. Its `label` is its accessible name alone: it sits in a table row, whose other cells say what it is for.
 
 ### Tooltip
 
@@ -378,7 +393,7 @@ A crowded title row uses icon buttons; a button keeps its words where the action
 `UiTextField`, a native `input`: ink border on hover, the ink ring on focus, 40% when disabled.
 
 - **Default:** 36px tall, `edge` border on `surface`, at most 224px wide. **Wide:** the same across the whole width, for a dialog.
-- **Compact:** 24px tall and 176px wide, as tall as a title line, so the header holding it does not grow; its visible label sits 12px to its left in `muted` Caption at weight 500. No invalid state.
+- **Compact:** 24px tall and 176px wide (narrower only when its title row is full), as tall as a title line, so the header holding it does not grow; its visible label sits 12px to its left in `muted` Caption at weight 500. No invalid state.
 - **Inline:** reads as its row's text, transparent until hovered (`edge` border) or focused. No invalid state.
 - **Invalid:** `error` sets `aria-invalid`, a rust border and a rust ring; the message sits below in rust Caption Strong, a plain sentence linked by `aria-describedby`.
 - **Muted:** `muted` sets the text in `muted`, for a value the user has not typed.
@@ -399,11 +414,10 @@ A crowded title row uses icon buttons; a button keeps its words where the action
 - 32px tall, `edge` border on `surface`, 2px inner padding; options in Label with 12px side padding.
 - **Chosen:** an ink border and a 50% land tint, never a slate fill, so the panel's primary stays its one filled control.
 - **Icon option:** an `icon` alone with 8px side padding, its label the tooltip and accessible name.
-- **Inverse:** for the header band: a `band-edge` border, `on-band` text and `on-band` tints (15% hover, 20% chosen with an `on-band` border, 30% pressed), and the inverse button's ring.
 
 ### Panel
 
-`UiPanel`: a `section` with an `h2`, `panel` corners, a `hairline` border, `surface`, 16px padding. The title row sits 12px above the content; its title is Title, or Headline (`headline`) or Display (`display`) for the panel's one big reading, both holding the row at 36px so switching moves nothing. The right side is `muted` metadata or controls 8px apart, at least 24px from the title; a title-row button is `sm`.
+`UiPanel`: a `section` with an `h2`, `panel` corners, a `hairline` border, `surface`, 16px padding. The title row sits 12px above the content; its title is Title on one line, or Headline (`headline`) or Display (`display`) for the panel's one big reading, both holding the row at 36px so switching moves nothing. The right side is `muted` metadata or controls 8px apart, at least 24px from the title; a title-row button is `sm`.
 
 ### ProgressBar
 
@@ -423,23 +437,37 @@ A crowded title row uses icon buttons; a button keeps its words where the action
 
 ### Header band
 
-56px tall, 32px side padding. It holds the mark (a 20px `mark` disc with a 6px `band` hole), the product name in Headline, the file chip (Caption Strong), quiet text, and inverse controls only, the theme switch among them.
+56px tall, 32px side padding. It holds the mark (a 20px `mark` disc with a 6px `band` hole), the product name in Headline, the file chip (Caption Strong), quiet text, and inverse controls only.
+
+- **Theme button:** inverse `md`, named by the choice ("Theme: System"); its icon is the theme in effect, its menu checks the choice.
+
+### Player bar
+
+The zoom panel's row 12px under its view. Left: ghost Back to start, Play (the panel's primary) and the playhead's time over the length in Label ("0:00:41.20 / 0:02:13.15"). Right: the play speed, the volume, a 20px `hairline` divider and a ghost Export, absent in the Split view. The saved-file line sits under it.
 
 ### Track strip and track blocks
 
-- **Strip:** a 56px `land` ground with `control` corners.
+- **Strip:** a 28px `land` ground with `control` corners.
 - **Split item:** 8px wide (`SPLIT_ITEM_PX`), full height, only between two blocks: land with a 2px rust rule at rest, wholly rust when hovered, focused or selected. Focus adds the ink ring, so a focused item never reads as selected.
 - **Block:** `track` with `on-track` text, its width proportional to the track's length, never under 12px; when the minimums do not fit, the blocks are equal.
 - **Selected:** a 2px `on-track` border; the others have a transparent 2px one, so nothing shifts.
 - **Left out:** hollow, a dashed `track` border on the land with `ink` text; selected, the dashed border turns `ink`; an ink focus ring.
 - **Focus:** the `on-track` ring, inside the block.
-- **Text:** the name in Label from 32px wide (4px side padding), the length below in Caption from 72px (10px); narrower, a sliver with no text or padding. Both are always in the `title` and accessible name.
+- **Text:** the name in Label from 32px wide (4px padding), cut with an ellipsis; narrower, no text or padding. The `title` and accessible name give name and length.
 
-### Split chip and selected row
+### Split chip and track list
 
 - The selected split's number is a 20px filled rust disc, Caption Strong `on-split`, wherever it appears.
-- Table rows are split by `hairline` rules with 6px vertical padding; a clickable row takes the 40% land tint on hover, the selected one the 50% tint and weight 600.
+- Table rows are 28px, split by `hairline` rules; a clickable row takes the 40% land tint on hover, the selected one the 50% tint and weight 600.
+- **Track list:** one row per track: include checkbox, number, name with its match chips, Start, Length, and an `xs` ghost button. The button shows on hover, on a selected row and on focus-within.
+- **Selected split in the list:** a 2px rust line on the top edge of the row whose track starts at it, and that row's Start in rust.
+- **Match chip:** Caption with a `hairline` border and `control` corners, 24px tall: the words as a link, then a × button.
 - A link is underlined in `hairline`, darker on hover, never rust.
+
+### Loudness controls
+
+- **Loudness row:** the summary button (`sm`, the settings in words and a chevron), then, at the far end, Find splits (N) and the ⋯ menu (Find duplicates; Clear all splits… as danger).
+- **Unfolded settings:** under the row, past a `hairline` rule 12px down, above the curve: the three sliders, then the contrast Off | On with its threshold, kept together, and Restore built-in and Save as default at the end.
 
 ### Canvas drawing rules
 
@@ -467,7 +495,7 @@ The whole-file waveform, the loudness curve, the contrast lane and the zoom pane
 - The loudness canvas is 120px; lands and split lines run its full height behind the curve, a 1.5px `wave` line over its area filled in `wave` at 14% alpha.
 - **Silence threshold:** a dashed 1.5px `split` line across the width; its label ("−35 dB") is `split` text on a plate above the line at the left, and its handle an 18 × 10px `split` block on the line at the right edge.
 - **Moving line:** the loudness around minus the depth, a dashed 1.5px `ink` line, one point per pixel column, left out under the −60 dB floor, under the threshold line.
-- **Contrast lane:** its own 80px canvas under the curve, on the same time axis, drawn as the curve is but in `ink`: a 1.5px line over its area at 14% alpha, 0 dB at the bottom to 15 dB at the top, each column holding the highest contrast it covers, with lands and split lines full height. Its label is `muted` text on a plate at the top left. While contrast is on, it adds its threshold, a dashed 1.5px `ink` line with an 18 × 10px `ink` handle at the right edge and no label, and its diamonds; while it is off, neither is drawn.
+- **Contrast lane:** its own 80px canvas under the curve, shown only while contrast is on, on the same time axis, drawn as the curve is but in `ink`: a 1.5px line over its area at 14% alpha, 0 dB at the bottom to 15 dB at the top, each column holding the highest contrast it covers, with lands and split lines full height. Its label is `muted` text on a plate at the top left. It adds its threshold, a dashed 1.5px `ink` line with an 18 × 10px `ink` handle at the right edge and no label, and its diamonds.
 
 **Zoom panel views (Split, Track and Range)**
 
@@ -481,6 +509,8 @@ The whole-file waveform, the loudness curve, the contrast lane and the zoom pane
 - **Failure:** a failure to play is one line of `muted` text at the bottom centre.
 
 ### Named Rules
+
+**The Title-Row Rule.** A title-row button that cannot apply in the view on show is hidden; one that applies but is blocked stays, disabled, and its tooltip says why. One that acts on several says how many in its label ("Apply (2)").
 
 **The Land Rule.** A gap is always drawn as land, never as waveform, and never narrower than 12 px in a whole-file view.
 
